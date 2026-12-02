@@ -1232,6 +1232,133 @@
         ]
       }
     },
+    "/api/v1/restaurants/{id}/image": {
+      "post": {
+        "description": "multipart/form-data with ONE field named `file`. The type is read from the file's bytes, never from its name or Content-Type. The image is re-encoded to WebP (1200 x 800 at most) with a 320 x 240 thumbnail, and its EXIF (including any GPS position) is removed. Replacing an image deletes the old files.",
+        "operationId": "RestaurantsController_uploadImage_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "A JPEG, PNG or WebP image, at most 2 MB."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The restaurant, now with imageUrl, thumbUrl and imageName.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestaurantResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No file was sent, it is not in a field named file, or the id is not a whole number.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is neither staff nor the restaurant that owns this restaurant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No restaurant has that id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The file is larger than 2 MB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The file is not a JPEG, PNG or WebP image (judged by its bytes), or it could not be decoded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many uploads from this address. Wait the number of seconds in the Retry-After header.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Upload or replace the image of a restaurant",
+        "tags": [
+          "restaurants"
+        ]
+      }
+    },
     "/api/v1/dishes": {
       "get": {
         "description": "Prices are whole santim. Use `restaurantId` to see one menu.",
@@ -1398,7 +1525,7 @@
             }
           },
           "403": {
-            "description": "The caller is not staff.",
+            "description": "The caller is neither staff nor the restaurant whose menu this is.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1475,6 +1602,133 @@
           }
         },
         "summary": "Get one dish by id",
+        "tags": [
+          "dishes"
+        ]
+      }
+    },
+    "/api/v1/dishes/{id}/image": {
+      "post": {
+        "description": "multipart/form-data with ONE field named `file`. The type is read from the file's bytes, never from its name or Content-Type. The image is re-encoded to WebP (1200 x 800 at most) with a 320 x 240 thumbnail, and its EXIF (including any GPS position) is removed. Replacing an image deletes the old files.",
+        "operationId": "DishesController_uploadImage_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "A JPEG, PNG or WebP image, at most 2 MB."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The dish, now with imageUrl, thumbUrl and imageName.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DishResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No file was sent, it is not in a field named file, or the id is not a whole number.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is neither staff nor the restaurant that owns this dish.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No dish has that id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The file is larger than 2 MB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The file is not a JPEG, PNG or WebP image (judged by its bytes), or it could not be decoded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many uploads from this address. Wait the number of seconds in the Retry-After header.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Upload or replace the image of a dish",
         "tags": [
           "dishes"
         ]
@@ -1806,6 +2060,11 @@
                 "staff"
               ]
             }
+          },
+          "restaurantId": {
+            "type": "number",
+            "example": 1,
+            "description": "Only for the restaurant role: the restaurant whose menu this user manages."
           }
         },
         "required": [
@@ -2140,13 +2399,34 @@
             "type": "boolean",
             "example": true,
             "description": "Closed restaurants still appear in lists. Check this before offering a menu: placing an order with a closed restaurant answers 409."
+          },
+          "imageUrl": {
+            "type": "string",
+            "nullable": true,
+            "example": "/static/restaurants/3f7a1c52-8d3e-4b7a-9c1e-5a2b6d7e8f90.webp",
+            "description": "The full image (WebP, at most 1200 x 800), or null when none was uploaded."
+          },
+          "thumbUrl": {
+            "type": "string",
+            "nullable": true,
+            "example": "/static/restaurants/3f7a1c52-8d3e-4b7a-9c1e-5a2b6d7e8f90-thumb.webp",
+            "description": "A 320 x 240 thumbnail for lists, or null."
+          },
+          "imageName": {
+            "type": "string",
+            "nullable": true,
+            "example": "yod-front.jpg",
+            "description": "The name the file had when it was uploaded, as a label. Never used as a path."
           }
         },
         "required": [
           "id",
           "name",
           "area",
-          "isOpen"
+          "isOpen",
+          "imageUrl",
+          "thumbUrl",
+          "imageName"
         ]
       },
       "CreateRestaurantDto": {
@@ -2202,13 +2482,34 @@
             "type": "number",
             "example": 32000,
             "description": "Whole santim. 32000 is 320.00 ETB."
+          },
+          "imageUrl": {
+            "type": "string",
+            "nullable": true,
+            "example": "/static/dishes/3f7a1c52-8d3e-4b7a-9c1e-5a2b6d7e8f90.webp",
+            "description": "The full image (WebP, at most 1200 x 800), or null when none was uploaded."
+          },
+          "thumbUrl": {
+            "type": "string",
+            "nullable": true,
+            "example": "/static/dishes/3f7a1c52-8d3e-4b7a-9c1e-5a2b6d7e8f90-thumb.webp",
+            "description": "A 320 x 240 thumbnail for lists, or null."
+          },
+          "imageName": {
+            "type": "string",
+            "nullable": true,
+            "example": "doro-wat.jpg",
+            "description": "The name the file had when it was uploaded, as a label. Never used as a path."
           }
         },
         "required": [
           "id",
           "restaurantId",
           "name",
-          "priceSantim"
+          "priceSantim",
+          "imageUrl",
+          "thumbUrl",
+          "imageName"
         ]
       },
       "CreateDishDto": {
