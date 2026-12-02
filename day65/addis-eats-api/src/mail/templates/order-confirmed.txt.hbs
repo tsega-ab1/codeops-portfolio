@@ -1,0 +1,14 @@
+Your order is confirmed
+
+Selam {{customer}},
+{{restaurantName}} has your order and is preparing it now.
+
+{{#each lines}}
+{{quantity}} x {{name}}   {{lineTotal}}
+{{/each}}
+Total: {{total}}
+
+Delivering to {{area}}. Order #{{id}}.
+Track this order: {{orderUrl}}
+
+This is a receipt for an order you placed on Addis Eats. It is not a promotion.
