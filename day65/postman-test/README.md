@@ -479,20 +479,6 @@ The exact Day 65 email/notification request, actual status code, and response bo
 | 64 | File uploads | 201; `imageUrl`, `thumbUrl`, `imageName` returned | 1 |
 | 65 | Notifications | Login request documented; email result not recovered | 1 |
 
-## Screenshot checklist
-
-- [x] Day 54 — Orders API (request)
-- [ ] Day 55 — Four DomainErrorFilter tests
-- [x] Day 56 — Restaurant dishes (request)
-- [x] Day 57 — URI versioning (5 requests)
-- [ ] Day 58 — Malformed ID and invalid dish/restaurant relationship
-- [ ] Day 59 — Guard, pipe, no-content, and timeout results (unsafe request ID request attached)
-- [x] Day 60 — Swagger request (logging evidence still to add)
-- [x] Day 61 — Login request (register and `me` still to add)
-- [ ] Day 62 — Role-based access results (requests attached)
-- [x] Day 63 — Health request (response headers still to add)
-- [x] Day 64 — Image upload request (201 response still to add)
-- [ ] Day 65 — Email/notification evidence (login request attached)
 
 ---
 
