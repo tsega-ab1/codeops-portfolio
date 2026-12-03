@@ -9,7 +9,9 @@
 **Known base URL:** `http://localhost:3000/api`  
 **Coverage:** Day 54 through Day 65
 
-> **Documentation note:** Where an exact request, response body, or result could not be confirmed, it is marked **Not recovered** rather than guessed. Request details marked *(from screenshot)* are read directly from the Postman screenshots in `images/`. Passwords and tokens are redacted.
+**Collection structure (`postman/collections` in the repo):**
+
+![Postman collection structure - Addis Eats API Testing, one folder per day](images/postman-collection-structure.png)
 
 ---
 
