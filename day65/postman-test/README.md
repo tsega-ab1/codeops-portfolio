@@ -26,9 +26,9 @@
 - **Why this response occurred:** The endpoint successfully handled the request and returned the orders collection. HTTP 200 indicates that the read operation completed successfully.
 - **Description:** Verifies that the Orders API can retrieve the collection of orders.
 
-**Postman screenshot (request setup):**
+**Postman screenshot (request and response — `200 OK`, 8 ms, 2.31 KB):**
 
-![Day 54.1 - Get All Orders request in Postman](images/day54-55_get-all-orders.png)
+![Day 54.1 - Get All Orders returning 200 OK](images/day54_get-all-orders_200.png)
 
 ### Other Day 54 tests discussed
 
@@ -258,6 +258,56 @@ Five requests from the Day 57 folder are documented below. Request details and t
 
 **Postman screenshot:** _Screenshot not yet attached._
 
+### Test 58.3 — Invalid TeleBirr Phone Number
+
+- **Method:** `POST` *(from screenshot)*
+- **Request:** `{{baseUrl}}/orders` *(from screenshot)*
+- **Body:** raw JSON *(from screenshot, partially visible)*
+
+```json
+{
+  "customer": "Almaz Bekele",
+  "area": "Bole",
+  "restaurantId": 1,
+  "paymentMethod": "TELEBIRR",
+  "phone": "0812345678",
+  "lines": [ { "dishId": 1, ... } ]
+}
+```
+
+- **Expected response:** `400 Bad Request`
+- **Actual response:** `400 Bad Request` — confirmed *(from screenshot: 197 ms, 420 B)*.
+- **Why this response occurred:** The order uses `TELEBIRR` as the payment method with a phone number the API does not accept for that method, so validation rejects the request as invalid input before any order is created. The response body was not stored in the screenshot.
+- **Description:** Verifies that the phone number is validated against the selected payment method.
+
+**Postman screenshot (request and response — `400 Bad Request`):**
+
+![Day 58.3 - Invalid TeleBirr Phone returning 400](images/day58_invalid-telebirr-phone_400.png)
+
+### Test 58.4 — Order From a Closed Restaurant
+
+- **Method:** `POST` *(from screenshot)*
+- **Request:** `{{baseUrl}}/orders` *(from screenshot)*
+- **Body:** raw JSON *(from screenshot, partially visible)*
+
+```json
+{
+  "customer": "Almaz Bekele",
+  "area": "Bole",
+  "restaurantId": 3,
+  "lines": [ { "dishId": 5, "quantity": 1 } ]
+}
+```
+
+- **Expected response:** `409 Conflict`
+- **Actual response:** `409 Conflict` — confirmed *(from screenshot: 5 ms, 402 B)*.
+- **Why this response occurred:** The request is well-formed, but it conflicts with the current state of the system: the selected restaurant (ID 3) is closed and cannot accept orders. HTTP 409 signals that state conflict rather than bad input. The response body was not stored in the screenshot.
+- **Description:** Confirms that orders cannot be placed with a closed restaurant.
+
+**Postman screenshot (request and response — `409 Conflict`):**
+
+![Day 58.4 - Closed Restaurant returning 409](images/day58_closed-restaurant_409.png)
+
 ---
 
 # Day 59 — Cross-Cutting Behaviour
@@ -466,11 +516,11 @@ The exact Day 65 email/notification request, actual status code, and response bo
 
 | Day | Feature area | Confirmed actual results | Screenshots attached |
 |---|---|---|---|
-| 54 | Orders API | `GET /orders` → 200 | 1 |
+| 54 | Orders API | `GET /orders` → 200 (response screenshot) | 1 |
 | 55 | Domain error filter | 404, 404, 404, 400 — all 4 focused tests passed | 0 |
 | 56 | Restaurant dishes | Request documented; actual result not recovered | 1 |
 | 57 | URI versioning | 5 requests documented; actual results not recovered | 5 |
-| 58 | Validation and domain rules | 400 and 422 confirmed | 0 |
+| 58 | Validation and domain rules | 400 (malformed ID), 422, 400 (TeleBirr phone), 409 (closed restaurant) | 2 |
 | 59 | Cross-cutting behaviour | 401, 403, 204, 200, 400 observed; timeout test → 408 | 1 |
 | 60 | Logging and Swagger | `/docs-json` request documented; result not recovered | 1 |
 | 61 | Authentication | Login request documented; results not recovered | 1 |
@@ -479,6 +529,20 @@ The exact Day 65 email/notification request, actual status code, and response bo
 | 64 | File uploads | 201; `imageUrl`, `thumbUrl`, `imageName` returned | 1 |
 | 65 | Notifications | Login request documented; email result not recovered | 1 |
 
+## Screenshot checklist
+
+- [x] Day 54 — Orders API (request and 200 response)
+- [ ] Day 55 — Four DomainErrorFilter tests
+- [x] Day 56 — Restaurant dishes (request)
+- [x] Day 57 — URI versioning (5 requests)
+- [ ] Day 58 — TeleBirr 400 and closed-restaurant 409 attached; malformed ID and dish/restaurant 422 still to add
+- [ ] Day 59 — Guard, pipe, no-content, and timeout results (unsafe request ID request attached)
+- [x] Day 60 — Swagger request (logging evidence still to add)
+- [x] Day 61 — Login request (register and `me` still to add)
+- [ ] Day 62 — Role-based access results (requests attached)
+- [x] Day 63 — Health request (response headers still to add)
+- [x] Day 64 — Image upload request (201 response still to add)
+- [ ] Day 65 — Email/notification evidence (login request attached)
 
 ---
 
