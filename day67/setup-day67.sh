@@ -14,6 +14,7 @@ cd day67/addis-eats-api
 bash day67-ai.sh
 bash day67-streaming.sh
 bash day67-hardening.sh
+bash day67-gemini.sh
 echo
 echo "Day 67 source has been applied to day67/addis-eats-api."
 echo "Next: npm install; set AI_DRIVER=fake in .env; npm run build; npm test."
