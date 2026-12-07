@@ -304,24 +304,21 @@ NODE
 
 cat > scripts/triage-eval.mjs <<'EOF'
 import fs from "node:fs";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const { FakeAiService } = require("../dist/ai/fake-ai.service.js");
+const ai = new FakeAiService();
 const cases = JSON.parse(fs.readFileSync("prompts/triage.cases.json", "utf8"));
-const classify = (input) => {
-  const t = input.toLowerCase();
-  if (/never arrived|not come|wrong house|delivery|did not arrive|አልደረሰም/.test(t)) return { category: "DELIVERY_FAILURE", urgency: "HIGH" };
-  if (/cold|spoiled|smelled|damaged|ቀዝቅ/.test(t)) return { category: "FOOD_QUALITY", urgency: "LOW" };
-  if (/telebirr|charged|payment|receipt|money twice|ብር ተቆርጦ/.test(t)) return { category: "PAYMENT", urgency: /twice|no order|ተቆርጦ/.test(t) ? "HIGH" : "LOW" };
-  if (/log in|login|phone number|password|account|መለያ|የይለፍ/.test(t)) return { category: "ACCOUNT", urgency: "LOW" };
-  return { category: "OTHER", urgency: "LOW" };
-};
+const system = fs.readFileSync("prompts/triage.system.md", "utf8");
 let correct = 0;
 for (const item of cases) {
-  const actual = classify(item.text);
+  const result = await ai.complete({ system, user: item.text, maxTokens: 60, temperature: 0 });
+  const actual = JSON.parse(result.text);
   const ok = actual.category === item.expect.category && actual.urgency === item.expect.urgency;
   if (ok) correct++;
-  else process.stdout.write(`MISS  ${item.text}\n  expected ${JSON.stringify(item.expect)} got ${JSON.stringify(actual)}\n`);
+  else process.stdout.write("MISS  " + item.text + "\n  expected " + JSON.stringify(item.expect) + " got " + JSON.stringify(actual) + "\n");
 }
 const score = Math.round((correct / cases.length) * 100);
-console.log(`Triage evaluation: ${correct}/${cases.length} = ${score}% (target >80%; score, not pass/fail)`);
+console.log("Triage evaluation: " + correct + "/" + cases.length + " = " + score + "% (target >80%; score, not pass/fail)");
 EOF
-
 echo "Day 67 AI core installed. Next run: npm run build"
