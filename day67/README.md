@@ -27,7 +27,7 @@ npm run start:dev
 ## Day 67 deliverables
 
 - `AiService` interface and `FakeAiService` (no key, no network).
-- Optional OpenAI provider behind the same interface.
+- Gemini provider (`@google/genai`) and optional OpenAI provider behind the same interface.
 - 10-second provider timeout, two retries for retryable provider failures, and bounded output tokens.
 - Prompts in version-controlled files under `prompts/`.
 - Support triage with validated DTO output and a safe fallback.
