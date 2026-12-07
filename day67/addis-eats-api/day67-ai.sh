@@ -253,6 +253,7 @@ import { Module } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { DishesModule } from "../dishes/dishes.module.js";
 import { OrdersModule } from "../orders/orders.module.js";
+import { AI_SERVICE } from "./ai.types.js";
 import { FakeAiService } from "./fake-ai.service.js";
 import { OpenAiService } from "./openai-ai.service.js";
 import { PromptService } from "./prompt.service.js";
@@ -267,14 +268,14 @@ import { SupportService } from "../support/support.service.js";
     FakeAiService,
     OpenAiService,
     {
-      provide: "AI_SERVICE",
-      inject: [ConfigService, FakeAiService, OpenAiService],
-      useFactory: (config: ConfigService, fake: FakeAiService, openai: OpenAiService) =>
-        config.get<string>("AI_DRIVER", "fake") === "openai" ? openai : fake,
+      provide: AI_SERVICE,
+      inject: [ConfigService, FakeAiService],
+      useFactory: (config: ConfigService, fake: FakeAiService) =>
+        config.get<string>("AI_DRIVER", "fake") === "openai" ? new OpenAiService(config) : fake,
     },
     SupportService,
   ],
-  exports: ["AI_SERVICE", PromptService, SupportService],
+  exports: [AI_SERVICE, PromptService, SupportService],
 })
 export class AiModule {}
 EOF
