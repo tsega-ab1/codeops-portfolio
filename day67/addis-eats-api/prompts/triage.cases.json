@@ -1,0 +1,142 @@
+[
+  {
+    "text": "My food never arrived",
+    "expect": {
+      "category": "DELIVERY_FAILURE",
+      "urgency": "HIGH"
+    }
+  },
+  {
+    "text": "The courier delivered my order to the wrong house",
+    "expect": {
+      "category": "DELIVERY_FAILURE",
+      "urgency": "HIGH"
+    }
+  },
+  {
+    "text": "I have been waiting and the driver has not come",
+    "expect": {
+      "category": "DELIVERY_FAILURE",
+      "urgency": "HIGH"
+    }
+  },
+  {
+    "text": "The doro wat was cold",
+    "expect": {
+      "category": "FOOD_QUALITY",
+      "urgency": "LOW"
+    }
+  },
+  {
+    "text": "The food smelled spoiled",
+    "expect": {
+      "category": "FOOD_QUALITY",
+      "urgency": "HIGH"
+    }
+  },
+  {
+    "text": "The injera was damaged in the package",
+    "expect": {
+      "category": "FOOD_QUALITY",
+      "urgency": "LOW"
+    }
+  },
+  {
+    "text": "TeleBirr took the money twice",
+    "expect": {
+      "category": "PAYMENT",
+      "urgency": "HIGH"
+    }
+  },
+  {
+    "text": "My card was charged but there is no order",
+    "expect": {
+      "category": "PAYMENT",
+      "urgency": "HIGH"
+    }
+  },
+  {
+    "text": "I need a receipt for my payment",
+    "expect": {
+      "category": "PAYMENT",
+      "urgency": "LOW"
+    }
+  },
+  {
+    "text": "how do I change my phone number",
+    "expect": {
+      "category": "ACCOUNT",
+      "urgency": "LOW"
+    }
+  },
+  {
+    "text": "I cannot log in to my account",
+    "expect": {
+      "category": "ACCOUNT",
+      "urgency": "LOW"
+    }
+  },
+  {
+    "text": "Please help me reset my password",
+    "expect": {
+      "category": "ACCOUNT",
+      "urgency": "LOW"
+    }
+  },
+  {
+    "text": "የኔ ምግብ አልደረሰም",
+    "expect": {
+      "category": "DELIVERY_FAILURE",
+      "urgency": "HIGH"
+    }
+  },
+  {
+    "text": "ምግቡ ቀዝቅዟል",
+    "expect": {
+      "category": "FOOD_QUALITY",
+      "urgency": "LOW"
+    }
+  },
+  {
+    "text": "ከቴሌብር ሁለት ጊዜ ብር ተቆርጦብኛል",
+    "expect": {
+      "category": "PAYMENT",
+      "urgency": "HIGH"
+    }
+  },
+  {
+    "text": "ወደ መለያዬ መግባት አልቻልኩም",
+    "expect": {
+      "category": "ACCOUNT",
+      "urgency": "LOW"
+    }
+  },
+  {
+    "text": "የይለፍ ቃሌን እንዴት እቀይራለሁ?",
+    "expect": {
+      "category": "ACCOUNT",
+      "urgency": "LOW"
+    }
+  },
+  {
+    "text": "Can I see the restaurant opening hours?",
+    "expect": {
+      "category": "OTHER",
+      "urgency": "LOW"
+    }
+  },
+  {
+    "text": "Do you deliver to Bole?",
+    "expect": {
+      "category": "OTHER",
+      "urgency": "LOW"
+    }
+  },
+  {
+    "text": "Thank you, the service was excellent",
+    "expect": {
+      "category": "OTHER",
+      "urgency": "LOW"
+    }
+  }
+]
