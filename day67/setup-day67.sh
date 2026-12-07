@@ -10,10 +10,10 @@ if [ ! -d day67/addis-eats-api/src ]; then
 fi
 # Prompt fixtures are authored in the Day 67 overlay and copied into the Day 67 API snapshot.
 mkdir -p day67/addis-eats-api/prompts
-cp -f day67/addis-eats-api/prompts/triage.system.md day67/addis-eats-api/prompts/triage.system.md 2>/dev/null || true
-cp -f day67/addis-eats-api/prompts/dish-description.system.md day67/addis-eats-api/prompts/dish-description.system.md 2>/dev/null || true
 cd day67/addis-eats-api
 bash day67-ai.sh
+bash day67-streaming.sh
+bash day67-hardening.sh
 echo
 echo "Day 67 source has been applied to day67/addis-eats-api."
 echo "Next: npm install; set AI_DRIVER=fake in .env; npm run build; npm test."
