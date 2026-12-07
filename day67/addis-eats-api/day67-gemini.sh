@@ -98,8 +98,8 @@ env = env.replace(
 );
 if (!env.includes('aiDriver === "gemini"')) {
   env = env.replace(
-    '  }\n',
-    '  }\n  if (aiDriver === "gemini") {\n    if (typeof env["GEMINI_API_KEY"] !== "string" || env["GEMINI_API_KEY"] === "") throw new Error("GEMINI_API_KEY is required when AI_DRIVER=gemini.");\n    if (typeof env["GEMINI_MODEL"] !== "string" || env["GEMINI_MODEL"] === "") throw new Error("GEMINI_MODEL is required when AI_DRIVER=gemini.");\n  }\n'
+    '  return env;',
+    '  if (aiDriver === "gemini") {\n    if (typeof env["GEMINI_API_KEY"] !== "string" || env["GEMINI_API_KEY"] === "") throw new Error("GEMINI_API_KEY is required when AI_DRIVER=gemini.");\n    if (typeof env["GEMINI_MODEL"] !== "string" || env["GEMINI_MODEL"] === "") throw new Error("GEMINI_MODEL is required when AI_DRIVER=gemini.");\n  }\n  return env;'
   );
 }
 fs.writeFileSync(vp, env);
