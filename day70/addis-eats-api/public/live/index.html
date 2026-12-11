@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Addis Eats: live orders test client</title>
+<style>
+  body { font: 15px/1.45 system-ui, "Noto Sans Ethiopic", sans-serif; margin: 0; background: #f7f2e8; color: #2b1a10; }
+  header { background: #7a1f1f; color: #f4ead2; padding: 12px 20px; }
+  header h1 { font-size: 18px; margin: 0; } header p { margin: 2px 0 0; font-size: 13px; opacity: .85; }
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 16px; }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+  section { background: #fff; border: 1px solid #e5ddcf; border-radius: 8px; padding: 14px; }
+  h2 { margin: 0 0 10px; font-size: 16px; }
+  label { display: block; font-size: 12px; color: #6b6257; margin-top: 8px; }
+  input { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #cfc4b0; border-radius: 4px; font: inherit; }
+  .row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  button { padding: 6px 12px; border: 0; border-radius: 4px; background: #7a1f1f; color: #f4ead2; font: inherit; cursor: pointer; }
+  button.alt { background: #e8a33d; color: #2b1a10; } button:disabled { opacity: .45; cursor: default; }
+  .state { margin-top: 10px; font-size: 13px; } .state b { font-weight: 600; }
+  .truth { margin-top: 6px; padding: 6px 8px; background: #f4ead2; border-radius: 4px; font-size: 13px; }
+  pre { margin: 10px 0 0; height: 230px; overflow: auto; background: #2b1a10; color: #f4ead2; padding: 8px; border-radius: 4px; font: 12px/1.4 ui-monospace, monospace; white-space: pre-wrap; }
+  .ev { color: #e8a33d; } .err { color: #ff9b8a; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Live orders: test client</h1>
+  <p>Development only. Log in a different account in each pane (the password is SEED_PASSWORD from your .env), connect, watch an order, then change its status with PATCH /api/v1/orders/:id/status as staff.</p>
+</header>
+<main id="panes"></main>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const API = "/api/v1";
+const ACCOUNTS = [
+  { email: "almaz@example.et", note: "customer (owns orders 1, 4, 8)" },
+  { email: "dawit@example.et", note: "customer (owns orders 2, 9, 12)" },
+];
+
+ACCOUNTS.forEach((account, index) => pane(account, index));
+
+function pane(account, index) {
+  const el = document.createElement("section");
+  el.innerHTML = `
+    <h2>Pane ${index + 1}: ${account.note}</h2>
+    <label>Email</label><input class="email" value="${account.email}">
+    <label>Password (SEED_PASSWORD)</label><input class="password" type="password" autocomplete="off">
+    <div class="row"><button class="login">1. Log in</button><button class="connect" disabled>2. Connect</button><button class="alt disconnect" disabled>Disconnect</button></div>
+    <label>Order id to watch</label><input class="order" type="number" min="1" value="${index === 0 ? 1 : 2}">
+    <div class="row"><button class="watch" disabled>Watch order</button><button class="alt unwatch" disabled>Unwatch</button></div>
+    <div class="state">Socket: <b class="sock">not connected</b></div>
+    <div class="truth">The REST API says: <b class="rest">(nothing fetched yet)</b></div>
+    <pre class="log"></pre>`;
+  document.getElementById("panes").appendChild(el);
+  const $ = (cls) => el.querySelector("." + cls);
+  const log = (text, cls) => { const line = document.createElement("div"); if (cls) line.className = cls; line.textContent = new Date().toLocaleTimeString() + "  " + text; $("log").prepend(line); };
+
+  let tokens = null, socket = null;
+  const watching = new Set();
+
+  // The REST API is the TRUTH; the socket is only a hint that it changed. After any reconnect, re-join and re-fetch.
+  async function refetch(id) {
+    const res = await fetch(`${API}/orders/${id}`, { headers: { Authorization: "Bearer " + tokens.accessToken } });
+    const body = await res.json();
+    $("rest").textContent = res.ok ? `order ${id} is ${body.status}` : `order ${id}: ${res.status} ${body.message}`;
+  }
+
+  $("login").onclick = async () => {
+    const res = await fetch(`${API}/auth/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: $("email").value, password: $("password").value }) });
+    const body = await res.json();
+    if (!res.ok) return log(`login failed: ${res.status} ${body.message}`, "err");
+    tokens = body; log("logged in (the token stays in memory only)"); $("connect").disabled = false;
+  };
+
+  function connect() {
+    socket = io("/orders", { auth: { token: tokens.accessToken } }); // the token goes in the handshake PAYLOAD, never the URL
+    socket.on("connect", async () => {
+      $("sock").textContent = "connected (" + socket.id + ")"; log("connected");
+      $("disconnect").disabled = false; $("watch").disabled = false; $("unwatch").disabled = false;
+      for (const id of watching) { // rooms live on the server: a new connection has none, so re-join what this screen was watching
+        socket.emit("watchOrder", { orderId: id }, (ack) => log("re-joined " + JSON.stringify(ack)));
+        await refetch(id); // and re-fetch, because events may have been missed while offline
+      }
+    });
+    socket.on("disconnect", (reason) => { $("sock").textContent = "disconnected (" + reason + ")"; log("disconnected: " + reason, "err"); });
+    socket.on("connect_error", (e) => log("connect_error: " + e.message, "err"));
+    socket.on("exception", (e) => log("exception " + JSON.stringify(e), "err"));
+    socket.on("order.status", async (e) => { log("order.status " + JSON.stringify(e), "ev"); await refetch(e.orderId); });
+    socket.on("order.cancelled", (e) => log("order.cancelled " + JSON.stringify(e), "ev"));
+    socket.on("auth.expired", async () => { // the server closes a socket whose token has expired: refresh, then reconnect
+      log("the access token expired: refreshing and reconnecting", "err");
+      const res = await fetch(`${API}/auth/refresh`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ refreshToken: tokens.refreshToken }) });
+      if (!res.ok) return log("refresh failed: log in again", "err");
+      tokens = await res.json(); socket.close(); connect();
+    });
+  }
+  $("connect").onclick = () => { if (socket) socket.close(); connect(); };
+  $("disconnect").onclick = () => socket && socket.close();
+  $("watch").onclick = () => {
+    const id = Number($("order").value);
+    socket.emit("watchOrder", { orderId: id }, async (ack) => { log("ack " + JSON.stringify(ack)); watching.add(id); await refetch(id); });
+  };
+  $("unwatch").onclick = () => {
+    const id = Number($("order").value);
+    socket.emit("unwatchOrder", { orderId: id }, (ack) => { log("ack " + JSON.stringify(ack)); watching.delete(id); });
+  };
+}
+</script>
+</body>
+</html>
