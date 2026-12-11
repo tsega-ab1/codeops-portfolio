@@ -1,0 +1,1987 @@
+{
+  "info": {
+    "_postman_id": "d69a3bd6-9d9f-4a5f-9ef1-690a6e2f0069",
+    "name": "Addis Eats API",
+    "description": "Day 69 regression suite for the Day 68 Addis Eats NestJS API. Run the full collection only against your own disposable LOCAL instance. Request IDs are captured from API responses; no database record IDs are hard-coded.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [],
+  "item": [
+    {
+      "name": "00 Setup",
+      "description": "Authenticate the three seeded local accounts once; tokens are saved only in the selected local environment.",
+      "item": [
+        {
+          "name": "Log in as Almaz (customer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{customerEmail}}\",\n  \"password\": {{seedPasswordJson}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Expected: 200. Saves accessToken and refreshToken."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"customer login succeeds\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "",
+                  "",
+                  "pm.expect(body.accessToken).to.be.a(\"string\").and.not.empty;",
+                  "",
+                  "",
+                  "pm.expect(body.refreshToken).to.be.a(\"string\").and.not.empty;",
+                  "",
+                  "",
+                  "pm.environment.set(\"accessToken\", body.accessToken);",
+                  "",
+                  "",
+                  "pm.environment.set(\"refreshToken\", body.refreshToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log in as Dawit (second customer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{secondCustomerEmail}}\",\n  \"password\": {{seedPasswordJson}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Expected: 200. A second customer proves object-level access control."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"second customer login succeeds\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "",
+                  "",
+                  "pm.expect(body.accessToken).to.be.a(\"string\").and.not.empty;",
+                  "",
+                  "",
+                  "pm.environment.set(\"secondCustomerToken\", body.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log in as staff",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{staffEmail}}\",\n  \"password\": {{seedPasswordJson}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Expected: 200. Staff token is used only for staff-only local tests."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"staff login succeeds\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "",
+                  "",
+                  "pm.expect(body.accessToken).to.be.a(\"string\").and.not.empty;",
+                  "",
+                  "",
+                  "pm.environment.set(\"staffToken\", body.accessToken);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 Public browse",
+      "description": "Read-only endpoints. Restaurant and dish IDs are discovered from live response data.",
+      "item": [
+        {
+          "name": "Health check is public",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Expected: 200. Helmet must not expose X-Powered-By."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"health endpoint is available\", () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().ok).to.eql(true);",
+                  "",
+                  "",
+                  "pm.test(\"server banner is absent\", () => pm.expect(pm.response.headers.has(\"x-powered-by\")).to.be.false);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List restaurants and capture open/closed IDs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/restaurants?limit=50&offset=0",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Expected: 200. Captures both open and closed restaurant IDs from the response."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"restaurant page has the Page envelope\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "",
+                  "",
+                  "pm.expect(body.items).to.be.an(\"array\").that.is.not.empty;",
+                  "",
+                  "",
+                  "const open = body.items.find(item => item.isOpen === true);",
+                  "",
+                  "",
+                  "const closed = body.items.find(item => item.isOpen === false);",
+                  "",
+                  "",
+                  "pm.expect(open, \"an open seeded restaurant\").to.exist;",
+                  "",
+                  "",
+                  "pm.expect(closed, \"a closed seeded restaurant\").to.exist;",
+                  "",
+                  "",
+                  "pm.environment.set(\"restaurantId\", String(open.id));",
+                  "",
+                  "",
+                  "pm.environment.set(\"closedRestaurantId\", String(closed.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get the captured open restaurant",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/restaurants/{{restaurantId}}",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Expected: 200 for the restaurant discovered above."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"restaurant detail matches captured ID\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "",
+                  "",
+                  "pm.expect(String(body.id)).to.eql(pm.environment.get(\"restaurantId\"));",
+                  "",
+                  "",
+                  "pm.expect(body.isOpen).to.eql(true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List dishes and capture menu IDs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/dishes?limit=50&offset=0",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Expected: 200. Captures one dish from this menu and one from a different menu."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"dish list provides dynamic IDs\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "",
+                  "",
+                  "pm.expect(body.items).to.be.an(\"array\").that.is.not.empty;",
+                  "",
+                  "",
+                  "const restaurantId = Number(pm.environment.get(\"restaurantId\"));",
+                  "",
+                  "",
+                  "const ownDish = body.items.find(item => Number(item.restaurantId) === restaurantId);",
+                  "",
+                  "",
+                  "const otherDish = body.items.find(item => Number(item.restaurantId) !== restaurantId);",
+                  "",
+                  "",
+                  "pm.expect(ownDish, \"a dish on the selected restaurant\").to.exist;",
+                  "",
+                  "",
+                  "pm.expect(otherDish, \"a dish on another restaurant\").to.exist;",
+                  "",
+                  "",
+                  "pm.environment.set(\"dishId\", String(ownDish.id));",
+                  "",
+                  "",
+                  "pm.environment.set(\"otherMenuDishId\", String(otherDish.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get the captured dish",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/dishes/{{dishId}}",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Expected: 200 for the dish discovered from the dishes list."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"dish detail matches captured ID\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "",
+                  "",
+                  "pm.expect(String(body.id)).to.eql(pm.environment.get(\"dishId\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List the selected restaurant menu",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/restaurants/{{restaurantId}}/dishes?limit=50&offset=0",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Expected: 200 and a Page envelope."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"restaurant menu contains captured dish\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "",
+                  "",
+                  "pm.expect(body.items).to.be.an(\"array\");",
+                  "",
+                  "",
+                  "pm.expect(body.items.some(item => String(item.id) === pm.environment.get(\"dishId\"))).to.eql(true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get a dish through its restaurant menu",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/restaurants/{{restaurantId}}/dishes/{{dishId}}",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Expected: 200 for a dish under the selected restaurant."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"nested dish response matches IDs\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "",
+                  "",
+                  "pm.expect(String(body.id)).to.eql(pm.environment.get(\"dishId\"));",
+                  "",
+                  "",
+                  "pm.expect(String(body.restaurantId)).to.eql(pm.environment.get(\"restaurantId\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Bole delivery fee",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/delivery-fees?area=Bole",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Expected: 200. Money is asserted in whole santim."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"delivery fee is an integer santim value\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "",
+                  "",
+                  "pm.expect(body.area).to.eql(\"Bole\");",
+                  "",
+                  "",
+                  "pm.expect(body.feeSantim).to.be.a(\"number\");",
+                  "",
+                  "",
+                  "pm.expect(Number.isInteger(body.feeSantim)).to.eql(true);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 Orders",
+      "description": "Creates fresh orders and tests the real Day 62 policy: an owner may cancel their own PENDING order, but not one already preparing.",
+      "item": [
+        {
+          "name": "Place an order as Almaz",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer\": \"Postman Almaz\",\n  \"area\": \"Bole\",\n  \"restaurantId\": {{restaurantId}},\n  \"paymentMethod\": \"CASH\",\n  \"lines\": [{ \"dishId\": {{dishId}}, \"quantity\": 1 }]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Expected: 201. Saves the generated order ID."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"order is created with server-calculated total\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "",
+                  "",
+                  "pm.expect(body.id).to.be.a(\"number\");",
+                  "",
+                  "",
+                  "pm.expect(body.status).to.eql(\"PENDING\");",
+                  "",
+                  "",
+                  "pm.expect(body.totalSantim).to.be.a(\"number\").and.above(0);",
+                  "",
+                  "",
+                  "pm.environment.set(\"orderId\", String(body.id));",
+                  "",
+                  "",
+                  "pm.test(\"created order has Location header\", () => pm.expect(pm.response.headers.has(\"location\")).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get my newly created order",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/orders/{{orderId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Expected: 200. Uses the ID captured from Place an order."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"customer can read their own order\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "",
+                  "",
+                  "pm.expect(String(body.id)).to.eql(pm.environment.get(\"orderId\"));",
+                  "",
+                  "",
+                  "pm.expect(body.status).to.eql(\"PENDING\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List my orders",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/orders?limit=50&offset=0",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Expected: 200 and a Page envelope."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"order list contains the new order\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "",
+                  "",
+                  "pm.expect(body.items).to.be.an(\"array\");",
+                  "",
+                  "",
+                  "pm.expect(body.total).to.be.a(\"number\");",
+                  "",
+                  "",
+                  "pm.expect(body.items.some(item => String(item.id) === pm.environment.get(\"orderId\"))).to.eql(true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dawit cannot read Almaz's order [expected refusal]",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/orders/{{orderId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{secondCustomerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "[expected refusal] Day 62 BOLA protection: another customer's order is indistinguishable from a missing one."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"another customer's order is hidden as 404\", () => {",
+                  "  pm.response.to.have.status(404);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(404);",
+                  "  const message = Array.isArray(body.message) ? body.message.join(\" \") : String(body.message);",
+                  "  pm.expect(message.toLowerCase()).not.to.include(\"not yours\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Staff can list orders for the restaurant",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/restaurants/{{restaurantId}}/orders?limit=50&offset=0",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{staffToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Expected: 200 for staff, using the discovered restaurant ID."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"staff receives a restaurant order page\", () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().items).to.be.an(\"array\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel my own PENDING order",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/orders/{{orderId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Expected: 204. The actual Day 62 policy permits an owner to cancel while PENDING."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"owner can cancel own pending order\", () => pm.response.to.have.status(204));",
+                  "pm.expect(pm.response.text()).to.eql(\"\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Place a second order for policy checks",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer\": \"Postman Almaz Policy\",\n  \"area\": \"Bole\",\n  \"restaurantId\": {{restaurantId}},\n  \"paymentMethod\": \"CASH\",\n  \"lines\": [{ \"dishId\": {{dishId}}, \"quantity\": 1 }]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Expected: 201. Creates a separate order for state-based access checks."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"second policy test order is created\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "",
+                  "",
+                  "pm.expect(body.status).to.eql(\"PENDING\");",
+                  "",
+                  "",
+                  "pm.environment.set(\"protectedOrderId\", String(body.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Staff moves the second order to PREPARING",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/orders/{{protectedOrderId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"PREPARING\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{staffToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Expected: 200. Staff performs a valid state transition for the next check."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"staff status change succeeds\", () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().status).to.eql(\"PREPARING\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Customer cannot cancel after preparation starts [expected refusal]",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/orders/{{protectedOrderId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "[expected refusal] The order belongs to Almaz but is no longer PENDING."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"non-pending customer cancellation is refused\", () => {",
+                  "  pm.response.to.have.status(403);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 Async support",
+      "description": "Day 68 support triage is asynchronous. Poll with a bounded repeat count and Newman request interval rather than a guessed fixed sleep.",
+      "item": [
+        {
+          "name": "Submit a support message",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/support-messages",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"My Addis Eats delivery is delayed and I need help.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Expected: 201 and PENDING. Saves the generated support message ID."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"support message is accepted before triage finishes\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "",
+                  "",
+                  "pm.expect(body.id).to.be.a(\"number\");",
+                  "",
+                  "",
+                  "pm.expect(body.triageStatus).to.eql(\"PENDING\");",
+                  "",
+                  "",
+                  "pm.environment.set(\"supportMessageId\", String(body.id));",
+                  "",
+                  "",
+                  "pm.environment.set(\"triagePollCount\", \"0\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Poll Support Triage",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/support-messages/{{supportMessageId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Repeats until CLASSIFIED/FALLBACK or eight repeats have been used. Newman adds 250 ms between requests."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"support message lookup succeeds\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(String(body.id)).to.eql(pm.environment.get(\"supportMessageId\"));",
+                  "const count = Number(pm.environment.get(\"triagePollCount\") || \"0\");",
+                  "if (body.triageStatus === \"PENDING\" && count < 8) {",
+                  "  pm.environment.set(\"triagePollCount\", String(count + 1));",
+                  "  pm.execution.setNextRequest(\"Poll Support Triage\");",
+                  "} else {",
+                  "  pm.environment.unset(\"triagePollCount\");",
+                  "  pm.test(\"triage reaches CLASSIFIED or FALLBACK within polling limit\", () => pm.expect([\"CLASSIFIED\", \"FALLBACK\"]).to.include(body.triageStatus));",
+                  "  pm.execution.setNextRequest(\"List My Support Messages\");",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List My Support Messages",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/support-messages?limit=50&offset=0",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Expected: 200. Customers see their own support messages."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"support list includes the created message\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "",
+                  "",
+                  "pm.expect(body.items).to.be.an(\"array\");",
+                  "",
+                  "",
+                  "pm.expect(body.items.some(item => String(item.id) === pm.environment.get(\"supportMessageId\"))).to.eql(true);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 Access control",
+      "description": "The first two identity checks succeed; the remaining requests deliberately exercise refusals and the standard five-field error contract.",
+      "item": [
+        {
+          "name": "Get my profile as Almaz",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/auth/me",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Expected: 200."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"customer profile matches login identity\", () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().email).to.eql(pm.environment.get(\"customerEmail\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get my profile as Dawit",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/auth/me",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{secondCustomerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Expected: 200."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"second customer profile matches identity\", () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().email).to.eql(pm.environment.get(\"secondCustomerEmail\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read a protected profile without a token [expected refusal]",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/auth/me",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "[expected refusal] Missing credentials must be refused by the global JWT guard."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"missing bearer token returns standard 401\", () => {",
+                  "  pm.response.to.have.status(401);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Place an order without a token [expected refusal]",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer\": \"No Token\",\n  \"area\": \"Bole\",\n  \"restaurantId\": {{restaurantId}},\n  \"paymentMethod\": \"CASH\",\n  \"lines\": [{ \"dishId\": {{dishId}}, \"quantity\": 1 }]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "[expected refusal] The global guard must protect order creation."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"order creation without credentials returns 401\", () => {",
+                  "  pm.response.to.have.status(401);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Customer cannot change order status [expected refusal]",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/orders/{{protectedOrderId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ON_THE_WAY\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "[expected refusal] A customer is neither staff nor a courier."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"customer status update is refused as 403\", () => {",
+                  "  pm.response.to.have.status(403);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Customer cannot create a restaurant [expected refusal]",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/restaurants",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Should Not Create This\",\n  \"area\": \"Bole\",\n  \"isOpen\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "[expected refusal] Creating a restaurant is staff-only."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"customer restaurant creation is refused as 403\", () => {",
+                  "  pm.response.to.have.status(403);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register cannot assign itself the staff role [expected refusal]",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"postman-role-{{$timestamp}}@example.et\",\n  \"password\": \"{{seedPassword}}\",\n  \"roles\": [\"staff\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "[expected refusal] Strict DTO validation rejects the undeclared roles property."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"client-supplied roles are rejected as 400\", () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Client cannot supply the order total [expected refusal]",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer\": \"Postman Invalid Total\",\n  \"area\": \"Bole\",\n  \"restaurantId\": {{restaurantId}},\n  \"paymentMethod\": \"CASH\",\n  \"totalSantim\": 1,\n  \"lines\": [{ \"dishId\": {{dishId}}, \"quantity\": 1 }]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "[expected refusal] The server calculates totals; totalSantim is not a writable request field."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"client-supplied total is rejected as 400\", () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Malformed order ID is rejected [expected refusal]",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/orders/not-an-integer",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "[expected refusal] ParseIntPipe rejects a non-numeric route parameter."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"malformed order ID returns 400\", () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invalid bearer token is refused [expected refusal]",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer intentionally-invalid-token",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/me",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "[expected refusal] A deliberately invalid dummy value is used, never a real or expired credential."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"invalid bearer token returns standard 401\", () => {",
+                  "  pm.response.to.have.status(401);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Closed restaurant does not accept an order [expected refusal]",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer\": \"Postman Closed Test\",\n  \"area\": \"Bole\",\n  \"restaurantId\": {{closedRestaurantId}},\n  \"paymentMethod\": \"CASH\",\n  \"lines\": [{ \"dishId\": {{dishId}}, \"quantity\": 1 }]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "[expected refusal] closedRestaurantId was discovered from the public list using isOpen=false."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"closed restaurant returns 409\", () => {",
+                  "  pm.response.to.have.status(409);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(409);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A dish from another menu cannot be ordered [expected refusal]",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer\": \"Postman Wrong Menu\",\n  \"area\": \"Bole\",\n  \"restaurantId\": {{restaurantId}},\n  \"paymentMethod\": \"CASH\",\n  \"lines\": [{ \"dishId\": {{otherMenuDishId}}, \"quantity\": 1 }]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "[expected refusal] otherMenuDishId was captured from a different restaurant."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"dish from another menu returns 422\", () => {",
+                  "  pm.response.to.have.status(422);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(422);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Missing restaurant is not found [expected refusal]",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/restaurants/{{missingRestaurantId}}",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "[expected refusal] Derives a missing identifier from a live ID; no record ID is hard-coded."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = Number(pm.environment.get(\"restaurantId\"));",
+                  "pm.variables.set(\"missingRestaurantId\", String(id + 1000000));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"unknown restaurant returns standard 404\", () => {",
+                  "  pm.response.to.have.status(404);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(404);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Existing email cannot register twice [expected refusal]",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{customerEmail}}\",\n  \"password\": \"{{seedPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "[expected refusal] The seeded customer email already exists."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"duplicate registration returns 409\", () => {",
+                  "  pm.response.to.have.status(409);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(409);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 Security",
+      "description": "LOCAL ONLY. These checks send oversized traffic, call a development-only error route and consume the login throttle bucket. Never run this folder against a shared service.",
+      "item": [
+        {
+          "name": "A 5 MB JSON body is rejected [expected refusal]",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"padding\":\"placeholder replaced by pre-request script\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "[expected refusal] Replaces the placeholder with a 5 MB body; the local body parser should return 413."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.body.update(JSON.stringify({ padding: \"x\".repeat(5 * 1024 * 1024) }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"oversized body is rejected as 413\", () => pm.response.to.have.status(413));",
+                  "pm.test(\"oversized body does not disclose stack trace\", () => pm.expect(pm.response.text().toLowerCase()).not.to.include(\"stack trace\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unapproved CORS origin receives no permission [expected refusal]",
+          "request": {
+            "method": "OPTIONS",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "https://evil.example.invalid",
+                "type": "text"
+              },
+              {
+                "key": "Access-Control-Request-Method",
+                "value": "GET",
+                "type": "text"
+              },
+              {
+                "key": "Access-Control-Request-Headers",
+                "value": "authorization,content-type",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/health",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "[expected refusal] A reserved invalid origin must not receive Access-Control-Allow-Origin."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"unapproved origin is not granted CORS access\", () => pm.expect(pm.response.headers.has(\"access-control-allow-origin\")).to.be.false);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unexpected exception returns a generic 500 [expected refusal]",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/debug/boom",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{staffToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "[expected refusal] Development-only route; the response must not reveal the thrown message or stack."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"deliberate development exception returns 500\", () => {",
+                  "  pm.response.to.have.status(500);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(500);",
+                  "  const text = pm.response.text().toLowerCase();",
+                  "  pm.expect(text).not.to.include(\"deliberate failure\");",
+                  "  pm.expect(text).not.to.include(\"stack\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wrong password attempt 1 of 6 [expected refusal]",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"nobody-{{$timestamp}}@example.et\",\n  \"password\": \"deliberately-wrong-password\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "[expected refusal] Invalid credentials should return 401. Assumes THROTTLE_STRICT_LIMIT=8 after the three setup logins."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"bad login 1 returns 401\", () => {",
+                  "  pm.response.to.have.status(401);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wrong password attempt 2 of 6 [expected refusal]",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"nobody-{{$timestamp}}@example.et\",\n  \"password\": \"deliberately-wrong-password\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "[expected refusal] Invalid credentials should return 401. Assumes THROTTLE_STRICT_LIMIT=8 after the three setup logins."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"bad login 2 returns 401\", () => {",
+                  "  pm.response.to.have.status(401);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wrong password attempt 3 of 6 [expected refusal]",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"nobody-{{$timestamp}}@example.et\",\n  \"password\": \"deliberately-wrong-password\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "[expected refusal] Invalid credentials should return 401. Assumes THROTTLE_STRICT_LIMIT=8 after the three setup logins."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"bad login 3 returns 401\", () => {",
+                  "  pm.response.to.have.status(401);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wrong password attempt 4 of 6 [expected refusal]",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"nobody-{{$timestamp}}@example.et\",\n  \"password\": \"deliberately-wrong-password\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "[expected refusal] Invalid credentials should return 401. Assumes THROTTLE_STRICT_LIMIT=8 after the three setup logins."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"bad login 4 returns 401\", () => {",
+                  "  pm.response.to.have.status(401);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wrong password attempt 5 of 6 [expected refusal]",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"nobody-{{$timestamp}}@example.et\",\n  \"password\": \"deliberately-wrong-password\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "[expected refusal] Invalid credentials should return 401. Assumes THROTTLE_STRICT_LIMIT=8 after the three setup logins."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"bad login 5 returns 401\", () => {",
+                  "  pm.response.to.have.status(401);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wrong password attempt 6 of 6 [expected refusal: rate limit]",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"nobody-{{$timestamp}}@example.et\",\n  \"password\": \"deliberately-wrong-password\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "[expected refusal] The sixth failure should return 429 and Retry-After. Assumes THROTTLE_STRICT_LIMIT=8 after the three setup logins."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"sixth bad login is throttled as 429\", () => {",
+                  "  pm.response.to.have.status(429);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(429);",
+                  "  pm.expect(pm.response.headers.has(\"retry-after\")).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
