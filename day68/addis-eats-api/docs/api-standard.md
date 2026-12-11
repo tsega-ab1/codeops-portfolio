@@ -28,7 +28,7 @@ One page. The API follows it. When the two disagree, one of them is wrong and ge
 - A GET never changes anything.
 - **POST** answers `201` with `Location: /api/v1/<collection>/<new id>`. A failed POST has no `Location`.
 - **DELETE is idempotent:** `204` with an empty body every time, including a repeat call and an id that never existed. A malformed id is still a `400`.
-- **Who may call what** (section 7): reading and creating orders is open. `PATCH /orders/:id/status` and `DELETE /orders/:id` are staff only.
+- **Who may call what** (section 7): all order routes require a Bearer token. Customers place orders and read their own; couriers read assigned orders and may update their status; staff can see all orders, update status and cancel any order; a customer may cancel their own `PENDING` order.
 - **Creating an order** (`POST /orders`): the client sends the lines (`dishId` and `quantity`), never a total. The server prices the order from the dishes. The checks run in a fixed order: the restaurant exists, then the restaurant is open, then every dish is on that restaurant's menu, then the order is priced and saved.
 - **Order status** may only move along these arrows. Anything else is a `409`.
 
@@ -116,7 +116,7 @@ One page. The API follows it. When the two disagree, one of them is wrong and ge
 ## 7. Callers and roles (temporary until week 12)
 - A caller identifies itself with `Authorization: Bearer <access token>`, obtained from `POST /auth/login`. The two JWT secrets live in configuration (`.env`), never in code. Every route needs a token except those marked `@Public()` (browsing restaurants, dishes and delivery fees, and the `/auth` routes that come before you have a token). Every failure to identify the caller is a 401; a known caller without the role is a 403.
 - A missing key is fine on an open route and a `401` on a route that needs a role. A wrong key is a `403` **everywhere**, open routes included.
-- A route declares who may use it with `@Roles("staff")`. Customers may place and read orders. Only staff may change an order's status or cancel it.
+- A route declares role-level access with `@Roles(...)`. Every order route requires an access token. Customers may place orders, read their own, and cancel only their own `PENDING` orders. Couriers may read orders assigned to them and update the status of assigned orders in allowed states. Staff may read, update and cancel any order. A stranger's attempt to read or act on another customer's order is hidden with 404.
 - In week 12 a JWT guard replaces the key lookup and puts a real user on the request. The roles check does not change.
 - `/api/v1/debug/*` exists in development only (it is not mounted when `NODE_ENV=production`) and is not part of the contract.
 

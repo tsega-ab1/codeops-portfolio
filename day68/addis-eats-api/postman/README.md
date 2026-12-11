@@ -18,7 +18,7 @@ There are **46 request definitions**; **23 are expected refusals**. Record IDs u
 From `day68/addis-eats-api`:
 
 ```bash
-npm install
+npm ci
 cp .env.example .env
 ```
 
@@ -52,7 +52,7 @@ Copy the example environment to its real, ignored filename:
 cp postman/local.postman_environment.example.json postman/local.postman_environment.json
 ```
 
-Import the collection and real local environment into Postman, select **Addis Eats — Local**, then enter your local `SEED_PASSWORD` into the `seedPassword` secret variable. Do not export or commit the real environment.
+Import the collection and local environment into Postman and select **Addis Eats — Local**. For a Newman run, the repository runner injects the password at runtime; do not put it in the exported environment JSON or commit it.
 
 The staging template intentionally uses `staging.example.invalid`. Replace it only with a staging URL you own and are authorised to test.
 
@@ -64,10 +64,11 @@ Install Newman and its HTML extra reporter globally:
 npm install -g newman newman-reporter-htmlextra
 ```
 
-Set the same password you placed in `.env` (do not put it in a committed file), then run:
+Load the same password from your untracked `.env` without printing it, then run:
 
 ```bash
-export TEST_PASSWORD='YOUR_LOCAL_SEED_PASSWORD'
+export TEST_PASSWORD="$(node -e 'require("dotenv").config(); process.stdout.write(process.env.SEED_PASSWORD || "")')"
+test -n "$TEST_PASSWORD" || { echo "SEED_PASSWORD is missing from .env"; exit 1; }
 npm run test:api:check
 npm run test:api
 ```
@@ -97,3 +98,6 @@ Then use **Postman → Import → File** to import `openapi.json` into a tempora
 The token refusal request uses an intentionally invalid dummy token, not a real expired JWT. The production-only `GET /docs` absence check is omitted from the local suite. WebSocket behaviour remains covered by the Day 66 WebSocket matrix, not this HTTP collection.
 
 Run the structural check with `npm run test:api:check`.
+
+
+The runner writes a temporary copy of the local environment with a `seedPasswordJson` value produced by `JSON.stringify`. The three login request bodies use that variable as an unquoted JSON value, so passwords containing quotes, backslashes or control characters do not corrupt the raw request JSON. The temporary file is created with owner-only permissions and removed on exit; the password is not added to the committed collection or the local environment file.

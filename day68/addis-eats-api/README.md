@@ -1,6 +1,6 @@
 # Addis Eats API
 
-NestJS backend for Addis Eats (Module 4). Setup: `npm install`, copy `.env.example` to `.env`, fill in `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` and `SEED_PASSWORD` (see Day 61), then `npm run start:dev`.
+NestJS backend for Addis Eats (Module 4). Setup: `npm ci`, copy `.env.example` to `.env`, fill in different `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` values (32+ characters each) and `SEED_PASSWORD` (10+ characters), start local Redis, then run `npm run start:dev`. Development data is created during application startup.
 Base URL: `http://localhost:3000/api/v1`
 Checks: `bash attack.sh` (the Day 63 attack list; starts its own servers), `npm test`, and with `npm run start:dev:relaxed` running `bash check-d62.sh`, `bash check-d61.sh`, `bash check-d59.sh`, `bash run-all.sh` and `bash check-d60.sh`.
 
@@ -36,7 +36,7 @@ Reserved names, never to be used as a field: **`limit`, `offset`, `sort`, `field
 | Give up after 5 seconds (408) | interceptor | `interceptors/timeout.interceptor.ts` |
 | Normalise an area name | pipe | `pipes/parse-area.pipe.ts` |
 
-- **No handler contains any of this.** Everything is registered once in `app.module.ts` through `APP_GUARD` and `APP_INTERCEPTOR`, so the guards can use injected services.
+- **No handler contains any of this.** The global guards, interceptors, validation pipe and exception filter are registered once in `app.module.ts` through the `APP_*` provider tokens. Adapter-level middleware, security headers, CORS and body parsers remain in `main.ts`.
 - **No response envelope.** It would change every response and contradict the standard.
 - **Guards run before pipes:** a caller who is about to be refused should not have their body parsed first.
 - The Day 59 API keys were scaffolding: on Day 61 a JWT guard took their place and `RolesGuard` did not change.
@@ -404,3 +404,60 @@ Two features, one rule. **Support triage:** a customer sends a message and a mod
 **Not built today:** a queue with retries (Day 68), a prompt-evaluation job in CI, storing an approved description (the draft is only a draft), a deterministic floor that would stop a model from lowering urgency on a payment complaint.
 
 Checks: `npm test` (the OpenAI client is tested against a local imitation of the provider), `npm run eval:triage` for the score, and `bash ai-matrix.sh` (it starts seven servers, one per way a provider can behave, plus a mock provider).
+
+## Day 70 — Capstone integration and clean-clone path
+
+The verified module graph and ownership inventory are in [docs/architecture/module-graph.md](docs/architecture/module-graph.md). The repeatable static audit is [AUDIT.md](AUDIT.md), and the prioritised handover list is [GAPS.md](GAPS.md).
+
+### Clean setup
+
+From a fresh clone:
+
+```bash
+cd day68/addis-eats-api
+npm ci
+cp .env.example .env
+```
+
+Set two different JWT secrets (each at least 32 characters) and a `SEED_PASSWORD` of at least 10 characters in the untracked `.env`. Start Redis locally because Day 68's queue connection defaults to `redis://127.0.0.1:6379`:
+
+```bash
+docker run -d --name addis-redis -p 127.0.0.1:6379:6379 redis:7-alpine
+npm run start:dev
+```
+
+The API creates its development users and demo records as Nest providers initialise. **There is intentionally no standalone `npm run seed` yet:** the current repositories are in-memory, so a separate seed process would exit and discard the records it created. Module 5 must add a database-aware, idempotent seed.
+
+Base URL: `http://localhost:3000/api/v1`. Swagger is at `http://localhost:3000/docs` outside production.
+
+### Verify
+
+```bash
+npm test
+npm run test:api:check
+export TEST_PASSWORD="$(node -e 'require("dotenv").config(); process.stdout.write(process.env.SEED_PASSWORD || "")')"
+test -n "$TEST_PASSWORD" || { echo "SEED_PASSWORD is missing from .env"; exit 1; }
+npm run test:api
+npm run audit:integration -- --write
+```
+
+Install Newman and the HTML reporter globally if they are not already available:
+
+```bash
+npm install -g newman newman-reporter-htmlextra
+```
+
+The Newman runner creates a mode-restricted temporary environment file, JSON-encodes the password before request substitution, and deletes the file when the run exits. It writes the HTML report to the ignored `reports/api-tests.html`. The full suite is local-only because it creates/cancels records, submits support messages, exercises a development error route and consumes the login throttle bucket.
+
+### Runtime route inventory
+
+Capture the route count from Nest's own startup output:
+
+```bash
+npm run start:dev 2>&1 | tee /tmp/addis-eats-startup.log
+# another terminal
+grep -c 'Mapped {' /tmp/addis-eats-startup.log
+grep 'Mapped {' /tmp/addis-eats-startup.log
+```
+
+Review each route for public access, role and ownership policy. Do not infer the count from the older committed `openapi.json` snapshot.
