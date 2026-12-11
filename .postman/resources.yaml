@@ -1,0 +1,11 @@
+# Use this workspace to collaborate
+workspace:
+  id: 2dd3a1dc-d723-45be-8de6-b676d6eabe08
+
+localResources:
+  specs:
+    - ../day60/addis-eats-api/openapi.json
+    - ../day62/addis-eats-api/openapi.json
+    - ../day63/addis-eats-api/openapi.json
+    - ../day61/addis-eats-api/openapi.json
+    - ../day64/addis-eats-api/openapi.json
