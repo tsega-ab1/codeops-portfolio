@@ -22,7 +22,9 @@
     "start:dev:relaxed": "THROTTLE_STRICT_LIMIT=10000 THROTTLE_REGISTER_LIMIT=10000 THROTTLE_UPLOAD_LIMIT=10000 THROTTLE_SUPPORT_LIMIT=10000 nest start --watch",
     "eval:triage": "nest build && node scripts/eval-triage.cjs",
     "jobs:stats": "node scripts/jobs-tool.mjs stats",
-    "jobs:failed": "node scripts/jobs-tool.mjs failed"
+    "jobs:failed": "node scripts/jobs-tool.mjs failed",
+    "test:api": "bash scripts/run-postman.sh",
+    "test:api:check": "node scripts/check-postman-collection.mjs"
   },
   "dependencies": {
     "@nestjs/bullmq": "^10.2.3",
