@@ -7,9 +7,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import helmet from "helmet";
 import { Logger } from "nestjs-pino";
 import { AppModule } from "./app.module.js";
-import { AllExceptionsFilter } from "./common/filters/all-exceptions.filter.js";
 import { RequestIdMiddleware } from "./common/middleware/request-id.middleware.js";
-import { EdgeValidationPipe } from "./common/pipes/edge-validation.pipe.js";
 import { corsOrigins } from "./config/security.config.js";
 import { uploadRoot } from "./config/storage.config.js";
 import { setupSwagger } from "./config/swagger.setup.js";
@@ -40,7 +38,10 @@ async function bootstrap(): Promise<void> {
 
   // 2 - CORS: an explicit origin list from CORS_ORIGINS. credentials stays false on purpose: this API reads a Bearer
   // token from a header, not a cookie, and credentials: true is only for cookies. Never "*" on an authenticated API.
-  const origins = corsOrigins({ ...process.env, CORS_ORIGINS: config.get<string>("CORS_ORIGINS") });
+  const origins = corsOrigins({
+    NODE_ENV: config.get<string>("NODE_ENV"),
+    CORS_ORIGINS: config.get<string>("CORS_ORIGINS"),
+  });
   app.enableCors({
     origin: origins.length > 0 ? origins : false,
     credentials: false,
@@ -53,7 +54,7 @@ async function bootstrap(): Promise<void> {
   // 2b - uploaded images. The keys are UUIDs, so a stored file NEVER changes: cache it for a year. These files are PUBLIC (a UUID in
   // the path is not a permission: private files, such as receipts, go through a controller or a signed URL). helmet's default
   // Cross-Origin-Resource-Policy is same-origin, which would stop the frontend's <img> loading them, so these opt out.
-  app.useStaticAssets(uploadRoot(), {
+  app.useStaticAssets(uploadRoot({ UPLOAD_DIR: config.get<string>("UPLOAD_DIR") }), {
     prefix: "/static/",
     maxAge: "365d",
     immutable: true,
@@ -63,7 +64,7 @@ async function bootstrap(): Promise<void> {
   });
 
   // 2c - the real-time test page (development only): http://localhost:3000/live/
-  if (process.env.NODE_ENV !== "production") {
+  if (config.get<string>("NODE_ENV") !== "production") {
     app.useStaticAssets(join(process.cwd(), "public", "live"), { prefix: "/live/", index: "index.html", dotfiles: "deny" });
   }
 
@@ -73,19 +74,18 @@ async function bootstrap(): Promise<void> {
 
   app.setGlobalPrefix("api");
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: "1" });
-  app.useGlobalPipes(new EdgeValidationPipe()); // stage 4: validate at the edge
-  app.useGlobalFilters(new AllExceptionsFilter()); // stage 7: one shape for every failure
+  // APP_PIPE and APP_FILTER are registered with the guards and interceptors in AppModule.
 
   const document = setupSwagger(app);
 
   // npm run export:openapi  ->  writes openapi.json and exits without listening
-  if (process.env.EXPORT_OPENAPI) {
+  if (config.get<string>("EXPORT_OPENAPI")) {
     writeFileSync("openapi.json", JSON.stringify(document, null, 2) + "\n");
     await app.close();
     return;
   }
 
-  await app.listen(process.env.PORT ?? 3000);
+  await app.listen(config.get<string>("PORT") ?? 3000);
 }
 
 void bootstrap();

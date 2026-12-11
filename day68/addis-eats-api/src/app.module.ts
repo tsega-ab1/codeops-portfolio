@@ -1,16 +1,18 @@
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
-import { MiddlewareConsumer, Module, NestModule } from "@nestjs/common";
+import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
-import { APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from "@nestjs/core";
 import { LoggerModule } from "nestjs-pino";
 import { AuthModule } from "./auth/auth.module.js";
 import { JwtAuthGuard } from "./auth/guards/jwt-auth.guard.js";
 import { RolesGuard } from "./common/guards/roles.guard.js";
 import { LoggingInterceptor } from "./common/interceptors/logging.interceptor.js";
 import { TimeoutInterceptor } from "./common/interceptors/timeout.interceptor.js";
-import { RequestIdMiddleware } from "./common/middleware/request-id.middleware.js";
 import { loggerConfig } from "./config/logger.config.js";
 import { validateEnv } from "./config/validate-env.js";
+import { isProductionRuntime } from "./config/runtime.config.js";
+import { AllExceptionsFilter } from "./common/filters/all-exceptions.filter.js";
+import { EdgeValidationPipe } from "./common/pipes/edge-validation.pipe.js";
 import { UsersModule } from "./users/users.module.js";
 import { StorageModule } from "./common/storage/storage.module.js";
 import { EventEmitterModule } from "@nestjs/event-emitter";
@@ -26,6 +28,8 @@ import { QueueModule } from "./queue/queue.module.js";
 import { JobsModule } from "./jobs/jobs.module.js";
 import { OpsModule } from "./ops/ops.module.js";
 import { ConcurrencyDemoModule } from "./concurrency/concurrency.module.js";
+
+const production = isProductionRuntime();
 
 @Module({
   imports: [
@@ -58,22 +62,19 @@ import { ConcurrencyDemoModule } from "./concurrency/concurrency.module.js";
     OrdersModule,
     RestaurantsModule,
     DishesModule,
-    ...(process.env.NODE_ENV === "production" ? [] : [ConcurrencyDemoModule]), // blocks the loop on purpose: development only
-    ...(process.env.NODE_ENV === "production" ? [] : [DebugModule]),
+    ...(!production ? [ConcurrencyDemoModule] : []), // blocks the loop on purpose: development only
+    ...(!production ? [DebugModule] : []),
   ],
   providers: [
-    // APP_* tokens build these through the container, so they can inject services.
-    // Order matters: ThrottlerGuard, then JwtAuthGuard (it sets request.user), then RolesGuard (it reads it).
-    { provide: APP_GUARD, useClass: ThrottlerGuard }, // first: refuse a flood before verifying a single token
+    // One cross-cutting pipeline for the HTTP application. Order is intentional:
+    // throttle -> authenticate -> authorise -> log -> timeout -> filter -> validate.
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_INTERCEPTOR, useClass: LoggingInterceptor },
     { provide: APP_INTERCEPTOR, useClass: TimeoutInterceptor },
+    { provide: APP_FILTER, useClass: AllExceptionsFilter },
+    { provide: APP_PIPE, useClass: EdgeValidationPipe },
   ],
 })
-export class AppModule implements NestModule {
-  configure(consumer: MiddlewareConsumer): void {
-    // Stage 1: before routing. Declaration order is run order.
-    consumer.apply(RequestIdMiddleware).forRoutes("*");
-  }
-}
+export class AppModule {}

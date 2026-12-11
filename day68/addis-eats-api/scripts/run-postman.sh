@@ -15,10 +15,36 @@ if [[ -z "${TEST_PASSWORD:-}" ]]; then
   exit 2
 fi
 
+# Create a short-lived environment file so the secret is not placed in Newman command-line arguments.
+# JSON.stringify makes quotes, backslashes and control characters safe inside the collection's raw JSON body.
+TEMP_ENVIRONMENT="$(mktemp "${TMPDIR:-/tmp}/addis-eats-postman.XXXXXX")"
+cleanup() {
+  rm -f "$TEMP_ENVIRONMENT"
+}
+trap cleanup EXIT
+
+node - "$TEMP_ENVIRONMENT" <<'NODE'
+const fs = require("node:fs");
+const target = process.argv[2];
+const source = "postman/local.postman_environment.json";
+const environment = JSON.parse(fs.readFileSync(source, "utf8"));
+
+environment.values = (environment.values ?? []).filter(
+  (entry) => entry.key !== "seedPasswordJson",
+);
+environment.values.push({
+  key: "seedPasswordJson",
+  value: JSON.stringify(process.env.TEST_PASSWORD),
+  enabled: true,
+  type: "default",
+});
+
+fs.writeFileSync(target, JSON.stringify(environment, null, 2) + "\n", { mode: 0o600 });
+NODE
+
 mkdir -p reports
 newman run postman/addis-eats.postman_collection.json \
-  --environment postman/local.postman_environment.json \
-  --env-var "seedPassword=${TEST_PASSWORD}" \
+  --environment "$TEMP_ENVIRONMENT" \
   --delay-request 250 \
   --reporters cli,htmlextra \
   --reporter-htmlextra-export reports/api-tests.html

@@ -24,7 +24,8 @@
     "jobs:stats": "node scripts/jobs-tool.mjs stats",
     "jobs:failed": "node scripts/jobs-tool.mjs failed",
     "test:api": "bash scripts/run-postman.sh",
-    "test:api:check": "node scripts/check-postman-collection.mjs"
+    "test:api:check": "node scripts/check-postman-collection.mjs",
+    "audit:integration": "node scripts/audit-integration.mjs"
   },
   "dependencies": {
     "@nestjs/bullmq": "^10.2.3",
