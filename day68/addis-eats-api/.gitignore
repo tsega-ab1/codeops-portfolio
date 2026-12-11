@@ -4,3 +4,7 @@ dist/
 *.log
 uploads/
 tmp/
+
+# Day 69: real exported environments and generated reports are local artifacts.
+postman/*.postman_environment.json
+reports/
