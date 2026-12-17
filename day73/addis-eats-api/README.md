@@ -506,14 +506,15 @@ bash attack.sh --write
 npm run test:api
 ```
 
-Install Newman and the HTML reporter if needed:
+Install Newman and the HTML reporter if needed, then create the ignored local environment file:
 
 ```bash
 npm install -g newman newman-reporter-htmlextra
 cp postman/local.postman_environment.example.json postman/local.postman_environment.json
+node -e 'const fs=require("node:fs"); const p="postman/local.postman_environment.json"; const e=JSON.parse(fs.readFileSync(p,"utf8")); const b=e.values.find(v=>v.key==="baseUrl"); b.value="http://127.0.0.1:3000/api/v1"; fs.writeFileSync(p, JSON.stringify(e,null,2)+"\n");'
 ```
 
-Set the environment `baseUrl` to `http://127.0.0.1:3000/api/v1` in `postman/local.postman_environment.json`. `scripts/run-postman.sh` reads `TEST_PASSWORD`, creates a short-lived protected environment file, and removes it when the run exits.
+`scripts/run-postman.sh` reads `TEST_PASSWORD`, creates a short-lived protected environment file, and removes it when the run exits.
 
 The Postman collection creates and cancels records, submits support messages, exercises a development error route and consumes rate-limit buckets. Do not run it against shared staging or production.
 
