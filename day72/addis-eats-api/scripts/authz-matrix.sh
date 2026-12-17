@@ -141,11 +141,8 @@ check PATCH /orders/3/status none 401 "$STATUS_BODY"
 
 # 9. Logout accepts every authenticated role and refuses anonymous callers. Keep this row last
 #    because logout invalidates the user's current refresh hash. — 5 cells
-for role in customer courier restaurant staff none; do check POST /auth/logout "$role" 401; done
-# The no-token cell above is the one 401. Repeat authenticated calls explicitly:
-for role in customer courier restaurant staff; do
-  check POST /auth/logout "$role" 204
-done
+for role in customer courier restaurant staff; do check POST /auth/logout "$role" 204; done
+check POST /auth/logout none 401
 # Remove the staff-created test order (not part of the 45 measured cells).
 if [[ -n "${STAFF_ORDER_ID:-}" ]]; then
   code="$(curl -sS -o /dev/null -w "%{http_code}" -X DELETE -H "Authorization: Bearer $STAFF" "$BASE_URL/orders/$STAFF_ORDER_ID")"

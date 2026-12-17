@@ -182,7 +182,7 @@ describe("OrdersGateway: messages are validated here (the global pipe does not r
 
 describe("OrdersGateway: events out (the service said what happened; the gateway decides who hears it)", () => {
   it("sends a status change to the watchers, the customer's devices and the courier's devices: and only the minimum", () => {
-    setup(user()).onStatusChanged({ order: order({ id: 7, status: "ON_THE_WAY", customerId: 2, courierId: 4 }) });
+    setup(user()).onStatusChanged({ order: order({ id: 7, status: "ON_THE_WAY", customerId: 2, courierId: 4 }), from: "PREPARING" });
     expect(emitted).toHaveLength(1);
     expect(emitted[0]!.rooms).toEqual(["order:7", "user:2", "user:4"]);
     expect(emitted[0]!.event).toBe("order.status");
@@ -192,7 +192,7 @@ describe("OrdersGateway: events out (the service said what happened; the gateway
     expect(new Date(String(payload["at"])).toISOString()).toBe(payload["at"]);
   });
   it("never names a room for a missing customer or courier", () => {
-    setup(user()).onStatusChanged({ order: order({ id: 8, customerId: undefined, courierId: undefined }) });
+    setup(user()).onStatusChanged({ order: order({ id: 8, customerId: undefined, courierId: undefined }), from: "PREPARING" });
     expect(emitted[0]!.rooms).toEqual(["order:8"]);
   });
   it("sends a cancellation to the same audience", () => {
@@ -202,7 +202,7 @@ describe("OrdersGateway: events out (the service said what happened; the gateway
   });
   it("never broadcasts to everyone: every emit names at least one room", () => {
     const gateway = setup(user());
-    gateway.onStatusChanged({ order: order() });
+    gateway.onStatusChanged({ order: order(), from: "PENDING" });
     gateway.onCancelled({ order: order() });
     expect(emitted.every((e) => e.rooms.length > 0)).toBe(true);
   });
