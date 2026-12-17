@@ -396,7 +396,7 @@ All Day 72 and Day 73 implementation divergences identified during the capstone 
 
 ### Verification baseline
 
-Day 73 CI run #10 passed:
+**Day 73 CI run #10** passed the original capstone baseline:
 
 - 26 Jest suites / 290 tests.
 - 46 authorization calls / zero failures.
@@ -404,7 +404,15 @@ Day 73 CI run #10 passed:
 - Live two-client Socket.IO dish-room isolation check.
 - 62 Newman requests / 66 assertions / zero failures.
 
-Day 74 changes are verified separately by the Day 74 workflow run linked from the Day 74 pull request. Do not treat the Day 73 run as evidence for the new Day 74 correlation changes.
+**Day 74 CI run #69** passed on the merged assessment-handover revision:
+
+- 26 Jest suites / 292 tests.
+- The generated OpenAPI document matched the committed 27-operation contract.
+- The order request ID was traced through the confirmation job and worker; the log contained no token, email or phone leakage.
+- 46 authorization calls, live dish-room isolation, and all 13 security attacks plus additional checks passed.
+- Newman: 62 requests / 66 assertions / zero failures.
+
+The Day 74 workflow is [run #69](https://github.com/tsega-ab1/codeops-portfolio/actions/runs/50049122097). Human README observation and timed presentation rehearsals remain in `day74-checklist.md`; CI does not claim those have happened.
 
 ## Submission checklist
 
