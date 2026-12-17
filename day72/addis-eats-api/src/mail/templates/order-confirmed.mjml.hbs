@@ -1,0 +1,43 @@
+<mjml>
+  <mj-head>
+    <mj-title>{{subject}}</mj-title>
+    <mj-preview>{{restaurantName}} has your order. Total {{total}}.</mj-preview>
+    <mj-attributes>
+      <mj-all font-family="-apple-system, 'Segoe UI', 'Helvetica Neue', 'Noto Sans Ethiopic', Arial, sans-serif"></mj-all>
+      <mj-text font-size="16px" line-height="24px" color="#2b1a10"></mj-text>
+    </mj-attributes>
+  </mj-head>
+  <mj-body width="600px" background-color="#f7f2e8">
+    {{> header}}
+    <mj-section background-color="#ffffff" padding="24px 24px 8px">
+      <mj-column>
+        <mj-text font-size="24px" line-height="30px" font-weight="700" padding-bottom="8px">Your order is confirmed</mj-text>
+        <mj-text>ሰላም {{customer}},</mj-text>
+        <mj-text>{{restaurantName}} has your order and is preparing it now.</mj-text>
+      </mj-column>
+    </mj-section>
+    <mj-section background-color="#ffffff" padding="0 24px 8px">
+      <mj-column>
+        <mj-table font-size="16px" line-height="24px" color="#2b1a10" padding="0">
+          {{#each lines}}
+          <tr style="border-bottom:1px solid #e5ddcf;">
+            <td style="padding:8px 0;">{{quantity}} × {{name}}</td>
+            <td style="padding:8px 0;" align="right">{{lineTotal}}</td>
+          </tr>
+          {{/each}}
+          <tr>
+            <td style="padding:12px 0 0;"><strong>Total</strong></td>
+            <td style="padding:12px 0 0;" align="right"><strong>{{total}}</strong></td>
+          </tr>
+        </mj-table>
+      </mj-column>
+    </mj-section>
+    <mj-section background-color="#ffffff" padding="8px 24px 28px">
+      <mj-column>
+        <mj-text>Delivering to {{area}}. Order #{{id}}.</mj-text>
+        <mj-button background-color="#7a1f1f" color="#f4ead2" font-size="16px" border-radius="6px" href="{{orderUrl}}" align="left" padding-top="12px">Track this order</mj-button>
+      </mj-column>
+    </mj-section>
+    {{> footer}}
+  </mj-body>
+</mjml>
