@@ -1,10 +1,34 @@
-# Addis Eats API
+# Day 72 — Addis Eats API Capstone
 
-NestJS backend for Addis Eats (Module 4). Setup: `npm ci`, copy `.env.example` to `.env`, fill in different `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` values (32+ characters each) and `SEED_PASSWORD` (10+ characters), start local Redis, then run `npm run start:dev`. Development data is created during application startup.
+NestJS backend for the Module 4 capstone. This folder is the Day 72 working snapshot; earlier day folders remain unchanged. Setup: `npm ci`, copy `.env.example` to `.env`, set different `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` values (32+ characters each) and `SEED_PASSWORD` (10+ characters), start local Redis, then run `npm run start:dev`. Development data is created during application startup.
+
 Base URL: `http://localhost:3000/api/v1`
-Checks: `bash attack.sh` (the Day 63 attack list; starts its own servers), `npm test`, and with `npm run start:dev:relaxed` running `bash check-d62.sh`, `bash check-d61.sh`, `bash check-d59.sh`, `bash run-all.sh` and `bash check-d60.sh`.
 
-The full rules are in [`docs/api-standard.md`](docs/api-standard.md). The route audit is in [`docs/api-audit.md`](docs/api-audit.md).
+## Day 72 build record
+
+- Added `PATCH /api/v1/dishes/:id` with partial updates, immutable restaurant ownership, `DishPolicy` and a resource guard.
+- Added `POST /api/v1/auth/logout` (204). It clears the single stored refresh-token hash for the user; access tokens remain valid until expiry.
+- Extracted the order status transitions into `src/orders/order.transitions.ts` and added table-driven coverage for all 25 status pairs. Five status-to-status moves are legal; the sixth arrow in the state diagram is order creation into PENDING.
+- The nested restaurant menu route, order-time price snapshots, `Page<T>` collection shape and santim fields were already present in the Day 70 implementation. Day 72 adds regression assertions for those contracts.
+
+Read [`DESIGN.md`](DESIGN.md) for the architecture, endpoints, state machine and Day 72 closure record. Read [`day72-checklist.md`](day72-checklist.md) for the submission checklist. The API rules are in [`docs/api-standard.md`](docs/api-standard.md), the historical route audit is in [`AUDIT.md`](AUDIT.md), and remaining gaps are in [`GAPS.md`](GAPS.md).
+
+## Verification status
+
+CI run [#7](https://github.com/tsega-ab1/codeops-portfolio/actions/runs/50019184979) passed dependency installation, `npm run build`, all 24 Jest suites (278 tests), and the official `npm run test:api:check` against the 56-request collection (29 expected refusals; every test/pre-request script parses). The full Newman API run is still unverified and requires a configured local API/Redis environment:
+
+```bash
+npm ci
+npm run build
+npm test -- --runInBand
+npm run test:api:check
+export TEST_PASSWORD="$(node -e 'require("dotenv").config(); process.stdout.write(process.env.SEED_PASSWORD || "")')"
+npm run test:api
+```
+
+The complete Newman run is local-only: it changes/cancels records, submits support messages and consumes the login throttle bucket. Do not mark it green until the command completes successfully. See the clean setup and environment requirements below.
+
+The Day 63 attack list remains available with `bash attack.sh`. Other historical regression scripts are documented in their original sections.
 
 ## Decisions
 
