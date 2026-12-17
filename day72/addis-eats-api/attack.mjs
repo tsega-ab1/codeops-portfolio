@@ -1,7 +1,7 @@
 // The Day 63 attack list, run against YOUR OWN API on YOUR OWN machine (see attack.sh).
 // Prints what each attack ACTUALLY did. With --write it also writes SECURITY.md from those observed results.
 import { createRequire } from "node:module";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 const require = createRequire(process.cwd() + "/");
 const jwt = require("jsonwebtoken");
@@ -28,7 +28,8 @@ const pool = async (items, size, fn) => { const out = []; let i = 0; await Promi
 
 const almaz = await login(B, "almaz@example.et");
 const staff = await login(B, "staff@example.et");
-if (!almaz || !staff) { console.error("Could not log in on the relaxed server: is SEED_PASSWORD set in .env?"); process.exit(2); }
+const yod = await login(B, "abyssinia@example.et");
+if (!almaz || !staff || !yod) { console.error("Could not log in on the relaxed server: is SEED_PASSWORD set in .env?"); process.exit(2); }
 
 // 1  API1: walk the order ids with your own token
 {
@@ -180,6 +181,48 @@ if (!almaz || !staff) { console.error("Could not log in on the relaxed server: i
     "201 for ANY logged-in user: found by the Day 63 route audit", "@Roles(\"staff\") on POST /dishes until the DishPolicy homework lets a restaurant manage its own menu.");
 }
 
+
+ // 11  API1/API5: a restaurant user must not edit another restaurant's dish
+{
+  const r = await call(B, "PATCH", "/dishes/3", { token: yod, body: { priceSantim: 1 } });
+  add(11, "API1, API5", "Yod changes a dish on Kategna's menu (PATCH /dishes/3)", "403: the authenticated restaurant user does not own this dish",
+    r.status === 403 && fiveFields(r.json), `${r.status}: ${JSON.stringify(r.json?.message)}`,
+    "No PATCH route existed on Day 63. Day 72 added DishPolicy and DishManageGuard.",
+    "DishManageGuard loads the dish and DishPolicy compares its restaurantId with the authenticated restaurant's id; this implementation answers 403.");
+}
+
+// 12  API3: the new PATCH DTO must reject a parent-id mass assignment
+{
+  const r = await call(B, "PATCH", "/dishes/1", {
+    token: yod,
+    body: { name: "Doro Wat", priceSantim: 500, restaurantId: 2 },
+  });
+  const message = JSON.stringify(r.json?.message ?? "");
+  add(12, "API3", "PATCH a dish while attempting to move it with restaurantId", "400: restaurantId is not a writable property",
+    r.status === 400 && /restaurantId/.test(message) && fiveFields(r.json),
+    `${r.status}: ${message}`,
+    "The PATCH route did not exist before Day 72.",
+    "UpdateDishDto declares only name and priceSantim; the global edge-validation pipe forbids undeclared properties.");
+}
+
+// 13  API1/API8: enumerate public restaurant-menu parents; missing IDs must be clean 404s, never 500s
+{
+  const ids = Array.from({ length: 200 }, (_, i) => i + 1);
+  const results = await pool(ids, 20, async (id) => ({
+    id,
+    status: (await call(B, "GET", `/restaurants/${id}/dishes`)).status,
+  }));
+  const valid = results.filter((r) => r.id <= 4 && r.status === 200).length;
+  const missing = results.filter((r) => r.id > 4 && r.status === 404).length;
+  const unexpected = results.filter((r) => (r.id <= 4 && r.status !== 200) || (r.id > 4 && r.status !== 404));
+  const serverErrors = results.filter((r) => r.status >= 500);
+  add(13, "API1, API8", "Enumerate GET /restaurants/1..200/dishes", "200 for four seeded restaurants; 404 for missing IDs; zero 500s",
+    valid === 4 && missing === 196 && unexpected.length === 0 && serverErrors.length === 0,
+    `${valid} existing parents returned 200; ${missing} missing parents returned 404; ${serverErrors.length} server errors; ${unexpected.length} other unexpected responses`,
+    "The nested menu route existed on Day 70; it already checks the parent before returning a page.",
+    "Re-run after Day 72 to prove the route still handles missing parents cleanly.");
+}
+
 // ---------- report
 const pad = (s, n) => String(s).padEnd(n);
 console.log("");
@@ -189,51 +232,31 @@ console.log(`\n${rows.length - failed} of ${rows.length} behaved as expected`);
 
 if (WRITE) {
   const cell = (s) => String(s).replace(/\|/g, "\\|").replace(/\n/g, " ");
-  const ten = rows.filter((r) => typeof r.n === "number"), extra = rows.filter((r) => typeof r.n !== "number");
-  const table = (list) => ["| # | Item | Attack | Should be | Before today | What actually happened (this run) | Changed |", "|---|---|---|---|---|---|---|",
-    ...list.map((r) => `| ${r.n} | ${cell(r.item)} | ${cell(r.attack)} | ${cell(r.expected)} | ${cell(r.before)} | ${r.pass ? "OK" : "**FAILED**"}: ${cell(r.actual)} | ${cell(r.changed)} |`)].join("\n");
-  const md = `# SECURITY.md: Addis Eats API, Day 63
+  const original = rows.filter((r) => typeof r.n === "number" && r.n <= 10);
+  const day73 = rows.filter((r) => typeof r.n === "number" && r.n >= 11 && r.n <= 13);
+  const extra = rows.filter((r) => typeof r.n !== "number");
+  const table = (list) => [
+    "| # | Item | Attack | Should be | Before today | What actually happened (this run) | Changed |",
+    "|---|---|---|---|---|---|---|",
+    ...list.map((r) => \`| \${r.n} | \${cell(r.item)} | \${cell(r.attack)} | \${cell(r.expected)} | \${cell(r.before)} | \${r.pass ? "OK" : "**FAILED**"}: \${cell(r.actual)} | \${cell(r.changed)} |\`),
+  ].join("\n");
+  const stamp = new Date().toISOString();
+  const entry = \`## Day 73 security re-run — \${stamp}
 
-Run on ${new Date().toISOString().slice(0, 10)} against my own API on my own machine (\`bash attack.sh --write\`). Every "What actually happened" cell is
-copied from that run, not written by hand. "Before today" is what the Day 62 code did when I probed it ahead of the hardening.
+The ten original attacks were re-run against the Day 72/73 application, followed by three checks for the new surface area. Results below are copied from this execution; a failed row is not silently changed to "pass".
 
-## What an attacker would want here
-Order totals, TeleBirr phone numbers and delivery addresses: that is what is worth stealing, so orders and login get the most attention.
-The adversaries that matter for an Addis Ababa food app are a curious customer, a competitor scraping the menu, a credential stuffer and a bored script.
-A determined, funded attacker is a different discipline and is not claimed to be covered here.
+### Original attacks 1–10
+\${table(original)}
 
-## The ten attacks
-${table(ten)}
+### New Day 73 attacks 11–13
+\${table(day73)}
 
-## Extra checks
-${table(extra)}
+### Extra checks
+\${table(extra)}
 
-## The OWASP API Top 10, where I stand
-| # | Risk | State | Why |
-|---|---|---|---|
-| API1 | Broken object-level authorisation | Closed | Day 62: OrderPolicy, 404 for another customer's order, collections filtered (attack 1) |
-| API2 | Broken authentication | Closed | Day 61: argon2, one message for both login failures, short access tokens, rotating refresh tokens; today login and refresh are rate limited |
-| API3 | Broken object property authorisation | Closed for what exists | forbidNonWhitelisted plus explicit field assignment in every create (attacks 2, x4, x6) |
-| API4 | Unrestricted resource consumption | Closed, in memory only | 100 kb body limit, 600 requests a minute per address and route; the counters live in one process |
-| API5 | Broken function-level authorisation | Closed after the route audit | Day 62: @Roles and the policy (attack 5). The audit then found POST /restaurants and POST /dishes open to any login; both are staff only now (x7, x8) |
-| API6 | Unrestricted access to sensitive flows | Closed | Login 5 per 15 minutes, register 3 per hour, refresh 5 per 15 minutes (attack 3) |
-| API7 | Server-side request forgery | Not applicable yet | The API makes no outbound calls until Day 67 |
-| API8 | Security misconfiguration | Closed for today's list | helmet, explicit CORS list, no stack traces, no debug route or /docs in production (attacks 8 to 10, x1) |
-| API9 | Improper inventory management | Mostly closed | Everything is under /api/v1 and in the generated Swagger document; the debug module is not mounted in production |
-| API10 | Unsafe consumption of third-party APIs | Not applicable yet | Nothing third-party is consumed until Days 65 and 67 |
-
-## Limits I know about
-- The rate-limit counters are in memory. With three instances a limit of five becomes fifteen. Module 7 moves them to Redis.
-- Behind a proxy every request has the proxy's address. Module 7 needs \`app.set("trust proxy", 1)\`, and only when I control that proxy.
-- There is no TLS on my laptop. Everything from Days 61 and 62 assumes HTTPS in production (Module 7).
-- The global limit is 600 a minute, not the 300 in the slide, because the slide's own check (400 reads a minute must be fine) cannot pass at 300. It is \`THROTTLE_LIMIT\` in .env.
-- Rate limiting does not stop a botnet with many addresses. It is one layer, next to argon2, short tokens and (later) monitoring.
-
-## My own attack (homework)
-Add the eleventh row here after reading my own controllers for the check I skipped.
-`;
-  const target = existsSync("SECURITY.md") && !process.argv.includes("--force") ? "SECURITY.generated.md" : "SECURITY.md";
-  writeFileSync(target, md);
-  console.log(target === "SECURITY.md" ? "\nWrote SECURITY.md from this run." : "\nSECURITY.md already exists, so I did NOT overwrite it (your own edits are safe).\nWrote SECURITY.generated.md from this run: copy any new rows across by hand, or use --write --force to replace SECURITY.md.");
+\`;
+  const previous = readFileSync("SECURITY.md", "utf8");
+  writeFileSync("SECURITY.md", previous.trimEnd() + "\n\n" + entry);
+  console.log("\nAppended the dated Day 73 run to SECURITY.md; the Day 63 evidence was preserved.");
 }
 process.exit(failed ? 1 : 0);
