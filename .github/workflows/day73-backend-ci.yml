@@ -44,7 +44,7 @@ jobs:
       THROTTLE_LIMIT: 600
       # The Postman collection runs five setup logins before six intentional bad logins.
       # Matrix login calls are separate but share this main API process.
-      THROTTLE_STRICT_LIMIT: 14
+      THROTTLE_STRICT_LIMIT: 16
       THROTTLE_REGISTER_LIMIT: 10000
 
     steps:
@@ -88,7 +88,7 @@ jobs:
           AI_DRIVER=fake
           REDIS_URL=redis://127.0.0.1:6379
           THROTTLE_LIMIT=600
-          THROTTLE_STRICT_LIMIT=14
+          THROTTLE_STRICT_LIMIT=16
           THROTTLE_REGISTER_LIMIT=10000
           EOF
 
@@ -113,6 +113,11 @@ jobs:
 
       - name: Run the 45-cell authorization matrix
         run: TEST_PASSWORD="$SEED_PASSWORD" bash scripts/authz-matrix.sh
+
+      - name: Demonstrate restaurant-only dish update over Socket.IO
+        run: node scripts/dish-room-demo.mjs
+        env:
+          TEST_PASSWORD: Backend-Capstone-CI-Password-73
 
       - name: Re-run the ten original attacks and three Day 73 attacks
         run: bash attack.sh --write
