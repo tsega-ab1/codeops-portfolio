@@ -164,6 +164,90 @@
               }
             }
           ]
+        },
+        {
+          "name": "Log in as Kebede (courier)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"kebede@example.et\",\n  \"password\": {{seedPasswordJson}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Expected: 200. Saves the courier access token for Day 73 authorization checks."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"courier login succeeds\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.accessToken).to.be.a(\"string\").and.not.empty;",
+                  "pm.environment.set(\"courierToken\", body.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log in as Yod (restaurant)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"abyssinia@example.et\",\n  \"password\": {{seedPasswordJson}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Expected: 200. Saves the restaurant access token for Day 73 authorization checks."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"restaurant login succeeds\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.accessToken).to.be.a(\"string\").and.not.empty;",
+                  "pm.environment.set(\"restaurantToken\", body.accessToken);"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -2459,6 +2543,211 @@
                   "  const body = pm.response.json();",
                   "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
                   "  pm.expect(body.statusCode).to.eql(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08 Day 73 — Authorization matrix regressions",
+      "item": [
+        {
+          "name": "Yod can update its own dish",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/dishes/1",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{restaurantToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Expected: 200. The restaurant token carries restaurantId 1, which owns dish 1.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Doro Wat\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"restaurant owner can update its own dish\", () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().restaurantId).to.eql(1);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Yod cannot update Kategna's dish [expected refusal]",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/dishes/3",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{restaurantToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "[expected refusal] Dish 3 belongs to restaurant 2; Yod's restaurantId is 1.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"priceSantim\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"cross-restaurant dish update is refused\", () => {",
+                  "  pm.response.to.have.status(403);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Courier cannot place an order [expected refusal]",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/orders",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{courierToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "[expected refusal] Only customer and staff roles may create orders.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer\": \"Day 73 Postman\",\n  \"area\": \"Bole\",\n  \"restaurantId\": 1,\n  \"paymentMethod\": \"CASH\",\n  \"lines\": [{ \"dishId\": 1, \"quantity\": 1 }]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"courier cannot create a customer order\", () => {",
+                  "  pm.response.to.have.status(403);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Restaurant cannot place an order [expected refusal]",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/orders",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{restaurantToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "[expected refusal] Only customer and staff roles may create orders.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer\": \"Day 73 Postman\",\n  \"area\": \"Bole\",\n  \"restaurantId\": 1,\n  \"paymentMethod\": \"CASH\",\n  \"lines\": [{ \"dishId\": 1, \"quantity\": 1 }]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"restaurant account cannot create a customer order\", () => {",
+                  "  pm.response.to.have.status(403);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(403);",
                   "});"
                 ]
               }
