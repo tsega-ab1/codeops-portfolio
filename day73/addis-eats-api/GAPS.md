@@ -1,8 +1,8 @@
-# Day 73 — Known gaps and implementation handover
+# Addis Eats API — Accepted Gaps and Assessment Handover
 
-## Day 73 status — 2026-12-17
+## Current status — Day 74 / 2026-12-17
 
-The following Day 72–73 implementation items are complete and verified:
+The following Day 72–73 implementation items are complete and verified in Day 73 CI. Day 74 adds documentation and observability work without changing the feature scope:
 
 - POST /orders requires customer or staff role. Courier and restaurant roles are explicitly refused (403).
 - Dish PATCH has resource-level ownership policy; cross-restaurant update is refused (403), and restaurantId mass assignment is refused (400).
@@ -10,7 +10,16 @@ The following Day 72–73 implementation items are complete and verified:
 - Security attacks 1–13 passed, including cross-restaurant dish edit, PATCH mass assignment and 200-parent menu enumeration (four 200 responses, 196 clean 404s, zero 500s).
 - Dish live updates reach only the authenticated owning restaurant's Socket.IO room. CI connected Yod and a separate staff account simultaneously, changed and restored dish 1, and proved the staff socket received no dish.updated event.
 - Order status changes are published to authorized realtime rooms and enqueue a BullMQ status-email job through a separate listener/worker path.
-- CI run #6 passed build, 26 Jest suites / 290 tests, Postman structural checks, the authorization matrix, security attacks, the live two-client socket test and full Newman: 62 requests, 66 assertions, zero failures.
+- CI run #10 passed build, 26 Jest suites / 290 tests, Postman structural checks, the authorization matrix, security attacks, the live two-client socket test and full Newman: 62 requests, 66 assertions, zero failures.
+
+
+### Day 74 verification status
+
+- Swagger catalogue changes and request-ID propagation into order-confirmation jobs are committed on the Day 74 branch.
+- The new correlation trace script, new unit assertions, generated OpenAPI diff and Day 74 workflow have not yet been verified by a completed Day 74 CI run at the time of this handover.
+- The external silent README test and two timed human rehearsals require another person and a stopwatch; they must not be marked complete until performed.
+
+These are assessment checks, not new product scope. Update this subsection only after the Day 74 workflow and human rehearsal evidence exist.
 
 ## Remaining accepted gaps — with rationale
 
@@ -38,11 +47,11 @@ These are the five highest-priority gaps at the Day 70 handover. They are delibe
 **Consequence:** records disappear when the API process restarts; a second worker process cannot share the same application state.  
 **Next action:** replace the repository implementations behind their existing interfaces with persistent adapters. Add migrations and an idempotent seed that upserts by stable keys and can be run twice.
 
-## 2. Day 69 live API collection is not yet verified green — P0, before Day 75
+## 2. Day 69 live API collection — historically open at Day 70, closed by Day 73
 
-**Missing:** a successful full Newman run with the final local environment.  
+**Historical Day 70 gap:** a successful full Newman run with the final local environment.  
 **Evidence:** the latest local run reached all 46 requests but the three setup login requests returned 400; most later failures were cascades from the missing access tokens. An earlier direct JSON login attempt returned 401 Invalid credentials, so the password/account diagnosis was not conclusively settled.  
-**Next action:** pull the Day 70 commit, restart the local API with the same `SEED_PASSWORD` exported as `TEST_PASSWORD`, run `npm run test:api:check` and `npm run test:api`, then investigate any first failing request before reading downstream failures. Do not run the full collection against shared staging or production.
+**Closure evidence (Day 73):** GitHub Actions run #10 completed the full Newman collection with 62 requests, 66 assertions and zero failures. This historical gap is closed; rerun it only as part of the Day 74 final check. Never run the full collection against shared staging or production.
 
 ## 3. Rate-limit counters are process-local — P1, before horizontal scaling
 

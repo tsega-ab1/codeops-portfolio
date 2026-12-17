@@ -22,7 +22,11 @@ export class NotificationsProcessor extends WorkerHost {
     super();
   }
 
-  async process(job: Job<{ orderId: number; from?: OrderStatus; to?: OrderStatus }>): Promise<void> {
+  async process(job: Job<{ orderId: number; from?: OrderStatus; to?: OrderStatus; requestId?: string }>): Promise<void> {
+    const candidate = job.data?.requestId;
+    const requestId = typeof candidate === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(candidate) ? candidate : undefined;
+    this.logger.info({ job: job.name, jobId: job.id, ...(requestId ? { requestId } : {}) }, "job started");
+
     switch (job.name) {
       case JOB.orderConfirmed: {
         const orderId = job.data?.orderId;
@@ -35,7 +39,7 @@ export class NotificationsProcessor extends WorkerHost {
           if (error instanceof OrderNotFoundError) throw new UnrecoverableError(`order ${orderId} no longer exists`);
           throw error;
         }
-        await this.notifications.deliverConfirmation(order); // throws when the send fails: BullMQ retries with backoff
+        await this.notifications.deliverConfirmation(order, true, requestId); // throws when the send fails: BullMQ retries with backoff
         return;
       }
       case JOB.orderStatusChanged: {

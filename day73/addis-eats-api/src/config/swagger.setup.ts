@@ -12,7 +12,7 @@ const DESCRIPTION = `Food delivery for Addis Ababa.
 **Every error has the same five fields:** \`statusCode\`, \`message\`, \`path\`, \`timestamp\`, \`requestId\`. Quote the \`x-request-id\` response header (it is the same id) when you report a problem.
 A request that takes longer than 5 seconds answers **408**, and an unexpected failure answers **500** with a generic message.
 
-**Authentication:** register with \`POST /auth/register\`, log in with \`POST /auth/login\`, then click **Authorize** and paste the access token. Browsing restaurants, dishes and delivery fees is open. Everything else needs a token, and changing or cancelling an order needs the staff role.`;
+**Authentication:** register with \`POST /auth/register\`, log in with \`POST /auth/login\`, then click **Authorize** and paste the access token. Browsing restaurants, dishes and delivery fees is open. Everything else needs a token. Customers can read their own orders and cancel their own pending orders; assigned couriers can move their assigned orders through the allowed status transitions; staff can perform staff-only operations.`;
 
 // Builds the OpenAPI document. The page is served at /docs (and the raw JSON at /docs-json)
 // everywhere EXCEPT production: it is a map of every endpoint and every rule, so it is not public.
@@ -25,6 +25,9 @@ export function setupSwagger(app: INestApplication): OpenAPIObject {
     .addTag("dishes", "Items on a restaurant menu")
     .addTag("orders", "Customer orders and their status")
     .addTag("delivery-fees", "What delivery costs in each area")
+    .addTag("auth", "Registration, sign-in, token rotation and logout")
+    .addTag("health", "Unauthenticated platform health check")
+    .addTag("support", "Customer support messages and assisted triage")
     .addBearerAuth({ type: "http", scheme: "bearer", bearerFormat: "JWT" }, "bearer")
     .build();
 

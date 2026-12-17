@@ -23,6 +23,18 @@ describe("NotificationsProcessor: order status jobs", () => {
     expect(notifications.deliverStatusUpdate).toHaveBeenCalledWith(order, "PREPARING", "ON_THE_WAY");
   });
 
+  it("passes the queued request id into order confirmation delivery", async () => {
+    const order = { id: 42, customerId: 2, status: "PENDING" };
+    const orders = { find: jest.fn().mockReturnValue(order) } as unknown as OrdersService;
+    const notifications = { deliverConfirmation: jest.fn().mockResolvedValue(true) } as unknown as NotificationsService;
+    const processor = new NotificationsProcessor(logger as never, orders, notifications);
+    const job = ({ name: "order-confirmed", data: { orderId: 42, requestId: "day74-order-trace" } }) as Job;
+
+    await processor.process(job);
+
+    expect(notifications.deliverConfirmation).toHaveBeenCalledWith(order, true, "day74-order-trace");
+  });
+
   it("rejects malformed status job data as unrecoverable", async () => {
     const orders = { find: jest.fn() } as unknown as OrdersService;
     const notifications = { deliverStatusUpdate: jest.fn() } as unknown as NotificationsService;

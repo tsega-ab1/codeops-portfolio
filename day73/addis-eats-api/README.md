@@ -1,10 +1,10 @@
-# Day 73 — Addis Eats Backend Capstone
+# Addis Eats API — Backend Capstone (Day 74)
 
-NestJS backend for the Module 4 capstone. This folder is the cumulative Day 72–73 implementation snapshot; earlier day folders remain unchanged. Setup: npm ci, copy .env.example to .env, set distinct JWT_ACCESS_SECRET and JWT_REFRESH_SECRET values (32+ characters each), set SEED_PASSWORD (10+ characters), start local Redis, then run npm run start:dev. Development data is created during application startup.
+NestJS backend for the Module 4 capstone. This folder is the cumulative Day 72–73 implementation snapshot with Day 74 documentation and assessment handover; earlier day folders remain unchanged. Setup: npm ci, copy .env.example to .env, set distinct JWT_ACCESS_SECRET and JWT_REFRESH_SECRET values (32+ characters each), set SEED_PASSWORD (10+ characters), start local Redis, then run npm run start:dev. Development data is created during application startup.
 
 Base URL: http://127.0.0.1:3000/api/v1
 
-## Day 73 build record
+## Day 73 implementation record
 
 - POST /orders is now customer/staff only. Courier and restaurant accounts receive 403; unauthenticated callers receive 401.
 - The route/role authorization matrix is executable at scripts/authz-matrix.sh. It checks 45 role-by-route cells plus one explicit cross-restaurant dish check.
@@ -13,11 +13,11 @@ Base URL: http://127.0.0.1:3000/api/v1
 - Order status changes carry the previous and next status. The gateway publishes to authorized order rooms; a separate notification listener enqueues an idempotent BullMQ status-email job. The request handler does not await email delivery.
 - Logout and image replacement emit no unnecessary live event or notification. Dish price changes are restaurant-only; customers do not receive menu-change broadcasts.
 
-Read DESIGN.md for the architecture and endpoint inventory, day73-checklist.md for the acceptance record, day73-demo-steps.md for the demonstration sequence, GAPS.md for accepted limitations, and SECURITY.md for the dated security history.
+Read DESIGN.md for the architecture and endpoint inventory, day73-checklist.md for the Day 73 acceptance record, demo.md for the Day 75 demonstration, day74-checklist.md for Day 74 readiness, GAPS.md for accepted limitations, and SECURITY.md for the dated security history.
 
-## Day 73 verification — CI run #6
+## Day 73 verification baseline — CI run #10
 
-GitHub Actions run #6 passed:
+GitHub Actions run #10 passed:
 
 - npm ci, npm run build, and shell/Node script syntax validation.
 - 26 Jest suites and 290 tests.
@@ -440,59 +440,91 @@ Two features, one rule. **Support triage:** a customer sends a message and a mod
 
 Checks: `npm test` (the OpenAI client is tested against a local imitation of the provider), `npm run eval:triage` for the score, and `bash ai-matrix.sh` (it starts seven servers, one per way a provider can behave, plus a mock provider).
 
-## Day 70 — Capstone integration and clean-clone path
+## Day 74 — Assessment handover
 
-The verified module graph and ownership inventory are in [docs/architecture/module-graph.md](docs/architecture/module-graph.md). The repeatable static audit is [AUDIT.md](AUDIT.md), and the prioritised handover list is [GAPS.md](GAPS.md).
+This is the cumulative Day 72–74 backend snapshot. Earlier day folders remain unchanged. Day 74 is documentation and observability work; it does not introduce another product feature.
 
 ### Clean setup
 
-From a fresh clone:
+From the repository root:
 
 ```bash
-cd day68/addis-eats-api
+cd day73/addis-eats-api
 npm ci
 cp .env.example .env
 ```
 
-Set two different JWT secrets (each at least 32 characters) and a `SEED_PASSWORD` of at least 10 characters in the untracked `.env`. Start Redis locally because Day 68's queue connection defaults to `redis://127.0.0.1:6379`:
+Edit `.env` and set two different JWT secrets (at least 32 characters each) and `SEED_PASSWORD` (at least 10 characters). Generate each secret with:
 
 ```bash
-docker run -d --name addis-redis -p 127.0.0.1:6379:6379 redis:7-alpine
-npm run start:dev
+node -p "require('crypto').randomBytes(48).toString('hex')"
 ```
 
-The API creates its development users and demo records as Nest providers initialise. **There is intentionally no standalone `npm run seed` yet:** the current repositories are in-memory, so a separate seed process would exit and discard the records it created. Module 5 must add a database-aware, idempotent seed.
+Start Redis locally in one terminal. Docker is optional, not required:
 
-Base URL: `http://localhost:3000/api/v1`. Swagger is at `http://localhost:3000/docs` outside production.
+```bash
+sudo systemctl start redis-server
+redis-cli ping
+```
+
+If Redis is installed without a system service, run `redis-server` in its own terminal instead. In another terminal, start the API:
+
+```bash
+npm run start:dev 2>&1 | tee /tmp/addis-eats-day74.log
+```
+
+Development users and sample records are created during application startup. There is intentionally no standalone `npm run seed`: the current repositories are in-memory, so a separate seed process would exit and discard its records.
+
+All five development users share `SEED_PASSWORD`: `staff@example.et`, `almaz@example.et`, `dawit@example.et`, `kebede@example.et`, and `abyssinia@example.et` (the restaurant account for Yod / restaurant 1).
+
+Base URL: `http://127.0.0.1:3000/api/v1`. Swagger: `http://127.0.0.1:3000/docs` outside production.
 
 ### Verify
 
+From a second terminal in `day73/addis-eats-api`, export the local environment:
+
 ```bash
-npm test
-npm run test:api:check
-export TEST_PASSWORD="$(node -e 'require("dotenv").config(); process.stdout.write(process.env.SEED_PASSWORD || "")')"
-test -n "$TEST_PASSWORD" || { echo "SEED_PASSWORD is missing from .env"; exit 1; }
-npm run test:api
-npm run audit:integration -- --write
+set -a
+. ./.env
+set +a
+export TEST_PASSWORD="$SEED_PASSWORD"
+export BASE_URL="http://127.0.0.1:3000/api/v1"
+export APP_LOG="/tmp/addis-eats-day74.log"
 ```
 
-Install Newman and the HTML reporter globally if they are not already available:
+Run the checks against your own local API only:
+
+```bash
+npm test -- --runInBand
+npm run test:api:check
+npm run export:openapi
+git diff -- openapi.json
+bash scripts/authz-matrix.sh
+node scripts/dish-room-demo.mjs
+node scripts/log-correlation-demo.mjs
+bash attack.sh --write
+npm run test:api
+```
+
+Install Newman and the HTML reporter if needed, then create the ignored local environment file:
 
 ```bash
 npm install -g newman newman-reporter-htmlextra
+cp postman/local.postman_environment.example.json postman/local.postman_environment.json
+node -e 'const fs=require("node:fs"); const p="postman/local.postman_environment.json"; const e=JSON.parse(fs.readFileSync(p,"utf8")); const b=e.values.find(v=>v.key==="baseUrl"); b.value="http://127.0.0.1:3000/api/v1"; fs.writeFileSync(p, JSON.stringify(e,null,2)+"\n");'
 ```
 
-The Newman runner creates a mode-restricted temporary environment file, JSON-encodes the password before request substitution, and deletes the file when the run exits. It writes the HTML report to the ignored `reports/api-tests.html`. The full suite is local-only because it creates/cancels records, submits support messages, exercises a development error route and consumes the login throttle bucket.
+`scripts/run-postman.sh` reads `TEST_PASSWORD`, creates a short-lived protected environment file, and removes it when the run exits.
 
-### Runtime route inventory
+The Postman collection creates and cancels records, submits support messages, exercises a development error route and consumes rate-limit buckets. Do not run it against shared staging or production.
 
-Capture the route count from Nest's own startup output:
+### Assessment documents
 
-```bash
-npm run start:dev 2>&1 | tee /tmp/addis-eats-startup.log
-# another terminal
-grep -c 'Mapped {' /tmp/addis-eats-startup.log
-grep 'Mapped {' /tmp/addis-eats-startup.log
-```
+- `DESIGN.md` — architecture, endpoint contract, decisions and closure record.
+- `GAPS.md` — accepted limitations and explicitly deferred scope.
+- `SECURITY.md` — dated security audit history.
+- `openapi.json` — committed generated API contract.
+- `demo.md` — eight-step assessment demonstration and six prepared answers.
+- `day74-checklist.md` — verification and rehearsal record.
 
-Review each route for public access, role and ownership policy. Do not infer the count from the older committed `openapi.json` snapshot.
+Read `demo.md` and `day74-checklist.md` before the Day 75 assessment. Do not mark the silent README test or two timed rehearsals complete until another person has performed them and both runs have been timed.

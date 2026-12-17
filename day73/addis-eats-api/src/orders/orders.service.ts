@@ -64,7 +64,7 @@ export class OrdersService {
   }
 
   // Guard clauses, in a FIXED order: existence, state, relationship, then work.
-  create(dto: CreateOrderDto, user: AuthenticatedUser): Order {
+  create(dto: CreateOrderDto, user: AuthenticatedUser, requestId?: string): Order {
     // 1 - existence first: cheapest, and a 404 outranks everything else
     const restaurant = this.restaurants.findOne(dto.restaurantId);
 
@@ -119,10 +119,8 @@ export class OrdersService {
       },
       "order created",
     );
-    // Detail for diagnosing, off in production. It logs a WHOLE order on purpose: the
-    // careless call site that the redaction list in logger.config.ts exists to catch.
-    this.logger.debug({ order: saved }, "order saved");
-    this.notifications.orderPlaced(saved); // returns at once and never throws: the order has succeeded, whatever happens to the email
+    // Never log the order payload: it contains customer-provided fields. Keep only the structured ids/outcome above.
+    this.notifications.orderPlaced(saved, requestId); // returns at once and never throws: the order has succeeded, whatever happens to the email
     return saved;
   }
 

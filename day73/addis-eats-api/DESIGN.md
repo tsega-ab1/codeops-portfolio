@@ -1,13 +1,13 @@
-# Day 73 — Addis Eats Backend Capstone Design
+# Addis Eats API — Backend Capstone Design
 
 **Module:** 4 — NestJS backend capstone  
-**Design baseline:** Day 70 integration handover  
-**Implementation update:** Day 73 Build II  
+**Design baseline:** Day 70 integration handover, reconciled through Day 74  
+**Implementation update:** Day 74 documentation and observability handover  
 **Application:** Addis Eats API  
 **Status:** Implementation and verification handover for Day 74 polish and Day 75 review  
 **Scope:** Backend only. No frontend is part of this submission.
 
-> This document carries the Day 71 design and Day 72 implementation forward through Day 73. It distinguishes verified behavior from accepted gaps; it does not claim that in-memory stores, process-local throttling or the in-process event bus provide multi-instance durability.
+> This document carries the Day 71 design and Day 72–74 implementation forward through the Day 74 assessment handover. It distinguishes verified behavior from accepted gaps; it does not claim that in-memory stores, process-local throttling or the in-process event bus provide multi-instance durability.
 
 ## Day 72 implementation record
 
@@ -15,7 +15,7 @@
 - Added `POST /api/v1/auth/logout`. It clears the user's single stored refresh-token hash; refresh is revoked across devices, while already-issued access tokens remain valid until expiry (normally no more than 15 minutes).
 - Extracted the order state transition table into `orders/order.transitions.ts` and added table-driven tests for all 25 source/target pairs.
 - The nested restaurant-menu route, server-side unit-price snapshots, common `Page<T>` shape and santim-valued money were already present in the Day 70 implementation. Day 72 adds regression assertions rather than duplicate implementations.
-- The updated OpenAPI snapshot contains 24 HTTP operations. The Day 72 CI run [#7](https://github.com/tsega-ab1/codeops-portfolio/actions/runs/50019184979) passed `npm ci`, `npm run build`, 24 Jest suites (278 tests) and `npm run test:api:check` (56 requests, 29 expected refusals, all test/pre-request scripts parse). The full Newman API run remains unverified because it requires the configured local API, Redis and Postman environment.
+- The Day 72 historical OpenAPI snapshot contained 24 HTTP operations. Day 72 CI run [#7](https://github.com/tsega-ab1/codeops-portfolio/actions/runs/50019184979) passed `npm ci`, `npm run build`, 24 Jest suites (278 tests) and `npm run test:api:check` (56 requests, 29 expected refusals, all test/pre-request scripts parse). The later Day 73 CI run #10 closed the full Newman verification gap with 62 requests and 66 assertions passing.
 
 ## 1. Purpose and scope
 
@@ -133,7 +133,7 @@ The Day 72 transition table and its 25-pair spec intentionally contain **five** 
 
 **Base URL:** `/api/v1`  
 **Authentication:** `Authorization: Bearer <accessToken>` on protected routes. Public routes are explicitly identified below.  
-**Specification source:** the Day 72 `openapi.json` snapshot. The table below lists all 24 HTTP operations currently documented; it is not a promise that unlisted future routes already exist.
+**Specification source:** the committed `openapi.json` generated from the current Day 74 application code. The table below lists all 27 HTTP operations currently documented; it is not a promise that unlisted future routes already exist.
 
 ### 3.1 Endpoint inventory
 
@@ -162,9 +162,9 @@ The Day 72 transition table and its 25-pair spec intentionally contain **five** 
 | `PATCH /dishes/{id}` | Staff or owner restaurant user | 200 | 400 malformed/empty patch or undeclared field, 401 unauthenticated, 403 wrong owner/role, 404 missing dish. |
 | `POST /dishes/{id}/image` | Staff or owner restaurant user | 201 | 400 malformed upload, 401, 403, 404, 413 size, 422 invalid image, 429. |
 | `GET /restaurants/{restaurantId}/dishes` | Public | 200 | 400 malformed id/query, 404 restaurant missing. |
-| `GET /restaurants/{restaurantId}/dishes/{dishId}` | Public | 200 | 400 malformed id, 404 restaurant or dish missing / dish not in parent menu. |
+| `GET /restaurants/{restaurantId}/dishes/{dishId}` | Public | 200 | 400 malformed id, 404 restaurant or dish missing / dish not in parent menu. |\n| `POST /support-messages` | Bearer (message owner comes from token) | 201 | 400 invalid text, 401 unauthenticated, 429 support-message rate limit. Triage is asynchronous. |\n| `GET /support-messages` | Bearer | 200 | 400 invalid query, 401 unauthenticated. Staff see all; other users see their own messages. |\n| `GET /support-messages/{id}` | Bearer | 200 | 400 malformed id, 401 unauthenticated, 404 missing or not visible. Staff also see the triage audit block. |
 
-The route list is taken from the Day 72 OpenAPI snapshot, with the Day 73 POST /orders 403 role response added to the contract. Role and policy checks are more specific than a simple role label: order visibility depends on ownership/assignment, dish updates use DishPolicy, and restaurant image/menu writes are restricted to the restaurant associated with the caller.
+The route list is taken from the current Day 74 OpenAPI snapshot. The inventory covers all 27 HTTP operations, including the three support-message routes. Role and policy checks are more specific than a simple role label: order visibility depends on ownership/assignment, dish updates use DishPolicy, and restaurant image/menu writes are restricted to the restaurant associated with the caller.
 
 ### 3.2 Request and response conventions
 
@@ -226,7 +226,7 @@ The controller translates HTTP input into application calls. DTOs validate reque
 
 ### 4.2 Nest module graph
 
-The following graph reflects the Day 70 module inventory rather than the simplified teaching-slide example.
+The following graph reflects the current Nest module inventory rather than the simplified teaching-slide example.
 
 ```mermaid
 flowchart TD
@@ -277,7 +277,7 @@ flowchart TD
 - Jobs orchestrates feature services; feature modules do not depend on the worker module.
 - `src/common/` is a shared code directory, not a Nest `CommonModule`.
 - Debug and concurrency demo modules are excluded from production.
-- The module graph contains no intentional `forwardRef()` relationship at the Day 70 baseline.
+- The module graph contains no intentional `forwardRef()` relationship in the current implementation.
 
 ### 4.3 Cross-cutting request pipeline
 
@@ -350,53 +350,61 @@ flowchart TD
 - **Decision:** Use provider abstractions (StorageService, MailerService, AiService and repository interfaces), application events and BullMQ consumers.
 - **Consequences:** Local/fake adapters support development and tests, while production adapters can be substituted. In-memory repositories, local storage and queue outage fallback remain limitations until their respective modules are completed.
 
-## 7. Known divergences and implementation plan
+## 7. Closure record — no unresolved design/code divergences
 
-### Day 72 closure record
+All Day 72 and Day 73 implementation divergences identified during the capstone have been resolved. The rows below are historical closure evidence, not open implementation work.
 
-| Item | Result |
-|---|---|
-| Nested restaurant menu route | Already existed in the Day 70 baseline; parent existence is checked and the response remains Page<Dish>. |
-| Dish update endpoint | Added PATCH /dishes/{id} with optional fields, immutable restaurantId, DishPolicy and DishManageGuard. |
-| Logout endpoint | Added POST /auth/logout with 204. The current refresh hash is cleared; already-issued access tokens expire naturally. |
-| Price snapshots, order transitions and common response conventions | Day 70 already captured per-item name/price, used integer santim and Page<T>. Day 72 added regression tests and extracted the transition table; five status-to-status transitions are legal. |
+### Day 72 — closed
 
-### Day 73 closure record
+| Item | Closure evidence | Status |
+|---|---|---|
+| Nested restaurant menu route | Present in the Day 70 baseline; parent existence is checked and response remains `Page<Dish>`. | Closed |
+| Dish update endpoint | `PATCH /dishes/{id}` uses an optional-field DTO, immutable `restaurantId`, `DishPolicy`, `DishManageGuard` and `@CurrentDish()`. | Closed |
+| Logout endpoint | `POST /auth/logout` returns 204 and clears the user's current refresh-token hash. | Closed |
+| Price snapshots and status transitions | Order-line name/price snapshots and integer santim were already present; Day 72 extracted and tested the transition table. Five status-to-status transitions are legal. | Closed |
 
-| Item | Result |
-|---|---|
-| Order creation authorization | POST /orders is explicitly restricted to customer and staff roles. A courier or restaurant user receives 403; no token receives 401. |
-| Dish update authorization | Staff may update any dish; a restaurant user may update only a dish whose restaurantId matches the token. Another restaurant's dish returns 403. |
-| Mass assignment on PATCH | UpdateDishDto exposes only name and priceSantim; attempting to send restaurantId returns 400 through the global strict validation pipe. |
-| Route/role matrix | scripts/authz-matrix.sh checks 45 role-by-route cells plus one cross-tenant dish ownership check. Day 73 checked 46 calls with zero failures. |
-| Security regression | Attacks 1–10 were rerun; attacks 11–13 were added. All thirteen attacks and the additional security checks passed in CI. |
-| Dish live update | DishesService emits dish.updated; the existing Socket.IO gateway sends it only to the owning restaurant:{id} room. No customer-room or global broadcast is used. |
-| Status notification | OrdersService emits the previous and next status. The gateway pushes to authorized order rooms, while a separate listener enqueues a minimal BullMQ job for a customer status email. The HTTP request does not wait for email delivery. |
+### Day 73 — closed
 
-No code/document divergence from the Day 72–73 implementation is known at this handover. The remaining items are accepted scope or architecture limitations, not unfinished endpoint changes; they are recorded in GAPS.md.
+| Item | Closure evidence | Status |
+|---|---|---|
+| Order creation authorization | `POST /orders` is customer/staff only; courier and restaurant roles receive 403, unauthenticated callers 401. | Closed |
+| Dish update authorization | Staff may update any dish; a restaurant user may update only a dish belonging to their restaurant. | Closed |
+| PATCH mass assignment | `UpdateDishDto` exposes only `name` and `priceSantim`; attempts to set `restaurantId` are rejected with 400. | Closed |
+| Authorization matrix | 45 role-by-route cells plus one cross-tenant check: 46 calls, zero failures. | Verified in Day 73 CI |
+| Security regression | Original attacks 1–10 plus Day 73 attacks 11–13 and additional checks passed. | Verified in Day 73 CI |
+| Dish live update | `dish.updated` is published only to the owning `restaurant:{id}` room; the two-client CI check confirmed staff did not receive the event. | Verified in Day 73 CI |
+| Order status notification | The order service emits a domain event; gateway and notification listener consume it independently; the listener queues a minimal BullMQ job. | Closed |
 
-### Accepted limitations and deliberate exclusions
+### Day 74 — documentation and observability closure
 
-- Persistent database adapters remain Module 5 work. Repositories are still in-memory.
-- Refresh-token revocation is per user, not per device, because only one refresh-token hash is stored per user.
-- Throttler counters are process-local; BullMQ's Redis connection is not the throttler's shared storage.
-- If Redis is unavailable when a status-change notification is enqueued, the request still succeeds and the queue failure is logged. Unlike the order-confirmation path, the status-change notification currently has no in-process email fallback; a status email can be missed during a queue outage.
-- Menu price/availability updates are sent to the restaurant room only. Customers re-fetch the public menu; they are not subscribed to menu-change events.
-- Payments and payment-provider settlement remain out of scope.
+- The first Day 72–73 snapshot contained 24 operations and omitted the three existing support-message routes. Day 74 adds those routes, their DTO/response schemas and a first-class `support` tag, alongside `auth` and `health` tags; duplicate Bearer declarations are removed.
+- `openapi.json` remains the generated contract and must be regenerated with `npm run export:openapi`; the Day 74 CI check compares the generated result with the committed snapshot.
+- The order-created log no longer serializes the complete order object. The safe request ID is carried into the confirmation queue payload, then emitted by worker start, delivery and job completion/failure logs.
+- Redaction covers authorization/cookie headers, passwords, email addresses, access/refresh tokens and phone fields. The live correlation script checks for common credential/contact leaks.
+- `demo.md` contains the eight-step assessment sequence, fallback and six prepared answers. `day74-checklist.md` records the clean-clone, docs, logs, observer and rehearsal checks.
 
-### Day 74 ownership
+### Accepted limitations — tracked in GAPS.md
 
-Day 74 is documentation and demonstration polish, not another feature build: finalize Swagger descriptions, verify structured logs and README instructions, re-run the clean-clone checklist, update this document against the current OpenAPI snapshot, and rehearse the eight-step demonstration twice. Any new feature idea belongs in GAPS.md, not in an unreviewed Day 74 code change.
+- Repositories remain in-memory; persistence and durable cross-process state belong to Module 5.
+- Refresh-token revocation is per user rather than per device.
+- HTTP throttler counters are process-local; BullMQ's Redis connection is not the throttler's shared store.
+- A status-change notification can be missed if its queue insertion fails during a Redis outage; the status update itself remains successful.
+- There is no full Nest application-graph Jest E2E suite yet. The real API, live scripts and Newman checks do not replace that suite.
+- Customer-facing menu-change broadcasts and payment-provider settlement are deliberately not implemented in this module.
 
-### Verification evidence
+**Section 7 status:** no unresolved code/document divergence remains at the Day 74 handover. New scope is not added to this section; accepted omissions belong in `GAPS.md`.
 
-CI run #6 passed the build, unit tests, Postman structural checker, runtime authorization matrix, the original ten plus three new security attacks, the live two-client Socket.IO room demonstration, and the full Newman collection:
+### Verification baseline
 
-- 26 Jest suites / 290 tests passed.
+Day 73 CI run #10 passed:
+
+- 26 Jest suites / 290 tests.
 - 46 authorization calls / zero failures.
-- 13 security attacks and the extra security checks passed.
+- 13 security attacks plus additional security checks.
+- Live two-client Socket.IO dish-room isolation check.
 - 62 Newman requests / 66 assertions / zero failures.
-- The live check connected Yod and staff: Yod's restaurant socket received dish.updated; the staff socket received no event; the original dish price was restored.
+
+Day 74 changes are verified separately by the Day 74 workflow run linked from the Day 74 pull request. Do not treat the Day 73 run as evidence for the new Day 74 correlation changes.
 
 ## Submission checklist
 
@@ -404,7 +412,7 @@ CI run #6 passed the build, unit tests, Postman structural checker, runtime auth
 - [x] Conceptual data model, relationships and ER diagram.
 - [x] Domain invariants with enforcement locations.
 - [x] Six-state order transition model and legal transitions.
-- [x] Complete Day 72–73 OpenAPI endpoint inventory (24 operations).
+- [x] Complete Day 72–74 OpenAPI endpoint inventory (27 operations, including support).
 - [x] Request/response conventions, authentication, authorization and status-code policy.
 - [x] Four-layer architecture and actual Nest module graph.
 - [x] Cross-cutting concerns and ownership.

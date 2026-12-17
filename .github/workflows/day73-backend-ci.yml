@@ -1,9 +1,10 @@
-name: Day 73 backend capstone checks
+name: Day 74 backend assessment checks
 
 on:
   push:
     branches:
       - "day-73/**"
+      - "day-74/**"
     paths:
       - "day73/addis-eats-api/**"
       - ".github/workflows/day73-backend-ci.yml"
@@ -42,9 +43,9 @@ jobs:
       AI_DRIVER: fake
       REDIS_URL: redis://127.0.0.1:6379
       THROTTLE_LIMIT: 600
-      # The Postman collection runs five setup logins before six intentional bad logins.
-      # Matrix login calls are separate but share this main API process.
-      THROTTLE_STRICT_LIMIT: 16
+      # The authorization matrix (4), correlation trace (1), socket demo (2) and Newman setup (5) share this API process.
+      # Allow five intentional bad logins to return 401; the sixth must be 429.
+      THROTTLE_STRICT_LIMIT: 17
       THROTTLE_REGISTER_LIMIT: 10000
 
     steps:
@@ -66,6 +67,8 @@ jobs:
           bash -n scripts/authz-matrix.sh attack.sh
           node --check attack.mjs
           node --check scripts/dish-room-demo.mjs
+          node --check scripts/log-correlation-demo.mjs
+          node --check scripts/check-openapi.mjs
 
       - name: Build
         run: npm run build
@@ -88,21 +91,27 @@ jobs:
           AI_DRIVER=fake
           REDIS_URL=redis://127.0.0.1:6379
           THROTTLE_LIMIT=600
-          THROTTLE_STRICT_LIMIT=16
+          THROTTLE_STRICT_LIMIT=17
           THROTTLE_REGISTER_LIMIT=10000
           EOF
 
+      - name: Export OpenAPI and verify the committed contract
+        run: |
+          cp openapi.json /tmp/openapi.committed.json
+          npm run export:openapi
+          node scripts/check-openapi.mjs /tmp/openapi.committed.json openapi.json
+
       - name: Start the API
         run: |
-          node dist/main.js > /tmp/addis-eats-day73.log 2>&1 &
-          echo $! > /tmp/addis-eats-day73.pid
+          node dist/main.js > /tmp/addis-eats-day74.log 2>&1 &
+          echo $! > /tmp/addis-eats-day74.pid
           for attempt in $(seq 1 60); do
             if curl --fail --silent http://127.0.0.1:3000/api/v1/health > /dev/null; then
               echo "API is healthy"
               exit 0
             fi
-            if ! kill -0 "$(cat /tmp/addis-eats-day73.pid)" 2>/dev/null; then
-              cat /tmp/addis-eats-day73.log
+            if ! kill -0 "$(cat /tmp/addis-eats-day74.pid)" 2>/dev/null; then
+              cat /tmp/addis-eats-day74.log
               exit 1
             fi
             sleep 1
@@ -110,6 +119,13 @@ jobs:
           cat /tmp/addis-eats-day73.log
           echo "API did not become healthy"
           exit 1
+
+      - name: Trace an order request through the confirmation worker
+        run: node scripts/log-correlation-demo.mjs
+        env:
+          TEST_PASSWORD: Backend-Capstone-CI-Password-73
+          BASE_URL: http://127.0.0.1:3000/api/v1
+          APP_LOG: /tmp/addis-eats-day74.log
 
       - name: Run the 45-cell authorization matrix
         run: TEST_PASSWORD="$SEED_PASSWORD" bash scripts/authz-matrix.sh
@@ -135,16 +151,17 @@ jobs:
         env:
           TEST_PASSWORD: Backend-Capstone-CI-Password-73
 
-      - name: Upload Day 73 verification evidence
+      - name: Upload Day 74 assessment evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: day73-verification-evidence
+          name: day74-assessment-evidence
           if-no-files-found: warn
           path: |
             day73/addis-eats-api/reports/api-tests.html
             day73/addis-eats-api/SECURITY.md
-            /tmp/addis-eats-day73.log
+            /tmp/addis-eats-day74.log
+            day73/addis-eats-api/openapi.json
             /tmp/attack-3057.log
             /tmp/attack-3058.log
             /tmp/attack-3059.log

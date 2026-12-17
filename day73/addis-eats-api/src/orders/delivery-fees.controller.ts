@@ -19,7 +19,7 @@ export class DeliveryFeesController {
     summary: "What delivery costs in one area",
     description: "The area may be sent in any letter case (`bole`, `BOLE`); the answer uses the canonical spelling.",
   })
-  @ApiQuery({ name: "area", enum: AREAS, example: "bole", description: "A delivery area, any letter case." })
+  @ApiQuery({ name: "area", enum: AREAS, schema: { example: "Bole" }, description: "A delivery area, any letter case." })
   @ApiOkResponse({ type: DeliveryFeeResponse })
   @ApiErrors({ 400: "The area is missing, or is not one of the four delivery areas." })
   find(

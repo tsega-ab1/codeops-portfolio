@@ -10,6 +10,7 @@ import {
   Patch,
   Post,
   Query,
+  Req,
   UseInterceptors,
 } from "@nestjs/common";
 import {
@@ -20,6 +21,7 @@ import {
   ApiBearerAuth,
   ApiTags,
 } from "@nestjs/swagger";
+import type { Request } from "express";
 import type { AuthenticatedUser } from "../common/auth/auth.types.js";
 import { CheckPolicy } from "../common/decorators/check-policy.decorator.js";
 import { CurrentOrder } from "../common/decorators/current-order.decorator.js";
@@ -79,7 +81,7 @@ export class OrdersController {
     description:
       "Send the lines, not a total: the server prices the order from the menu, and records you as its owner. " +
       "The checks run in a fixed order: the restaurant exists (404), it is open (409), every dish is on its menu (422), " +
-      "then the order is priced and saved.",
+      "then the order is priced and saved. Only customer and staff roles may place orders.",
   })
   @ApiCreatedResponse({
     type: OrderResponse,
@@ -94,14 +96,15 @@ export class OrdersController {
     409: "The restaurant is closed and is not taking orders.",
     422: "A dish in the lines is not on that restaurant's menu.",
   })
-  create(@Body() dto: CreateOrderDto, @CurrentUser() user: AuthenticatedUser): Order {
-    return this.orders.create(dto, user);
+  create(@Req() request: Request, @Body() dto: CreateOrderDto, @CurrentUser() user: AuthenticatedUser): Order {
+    const header = request.headers["x-request-id"];
+    const requestId = Array.isArray(header) ? header[0] : header;
+    return this.orders.create(dto, user, requestId);
   }
 
   @Patch(":id/status")
   @Roles("courier", "staff") // the ROLE gate: customers and restaurants stop here
   @CheckPolicy("updateStatus") // the POLICY gate: a courier only for an order assigned to them
-  @ApiBearerAuth("bearer")
   @ApiOperation({
     summary: "Move an order to its next status (staff, or the courier it is assigned to)",
     description:
@@ -126,7 +129,6 @@ export class OrdersController {
 
   @Delete(":id")
   @CheckPolicy("cancel") // staff always; a customer only for their own order, only while it is PENDING
-  @ApiBearerAuth("bearer")
   @HttpCode(HttpStatus.NO_CONTENT) // 204 every time, even on a repeat call
   @ApiOperation({
     summary: "Cancel (delete) an order (staff, or its owner while it is PENDING)",

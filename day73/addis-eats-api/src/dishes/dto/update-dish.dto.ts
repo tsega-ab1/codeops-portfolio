@@ -12,7 +12,7 @@ export class UpdateDishDto {
   @Matches(NAME_PATTERN, { message: `name ${NAME_MESSAGE}` })
   name?: string;
 
-  @ApiPropertyOptional({ example: 32500, description: "Whole santim. 32500 is 325.00 ETB." })
+  @ApiPropertyOptional({ example: 32500, minimum: 1, maximum: 10_000_000, description: "Whole santim. 32500 is 325.00 ETB." })
   @ValidateIf((_object, value) => value !== undefined)
   @Validate(IsSantimConstraint)
   priceSantim?: number;
