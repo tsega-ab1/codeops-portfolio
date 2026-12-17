@@ -1,7 +1,7 @@
 // The Day 63 attack list, run against YOUR OWN API on YOUR OWN machine (see attack.sh).
-// Prints what each attack ACTUALLY did. With --write it also writes SECURITY.md from those observed results.
+// Prints what each attack ACTUALLY did. With --write it appends a dated result table to SECURITY.md without replacing Day 63.
 import { createRequire } from "node:module";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 
 const require = createRequire(process.cwd() + "/");
 const jwt = require("jsonwebtoken");
@@ -231,30 +231,31 @@ const failed = rows.filter((r) => !r.pass).length;
 console.log(`\n${rows.length - failed} of ${rows.length} behaved as expected`);
 
 if (WRITE) {
-  const cell = (s) => String(s).replace(/\|/g, "\\|").replace(/\n/g, " ");
+  const cell = (value) => String(value).replace(/\|/g, "\\|").replace(/\n/g, " ");
   const original = rows.filter((r) => typeof r.n === "number" && r.n <= 10);
   const day73 = rows.filter((r) => typeof r.n === "number" && r.n >= 11 && r.n <= 13);
   const extra = rows.filter((r) => typeof r.n !== "number");
   const table = (list) => [
     "| # | Item | Attack | Should be | Before today | What actually happened (this run) | Changed |",
     "|---|---|---|---|---|---|---|",
-    ...list.map((r) => \`| \${r.n} | \${cell(r.item)} | \${cell(r.attack)} | \${cell(r.expected)} | \${cell(r.before)} | \${r.pass ? "OK" : "**FAILED**"}: \${cell(r.actual)} | \${cell(r.changed)} |\`),
+    ...list.map((r) => "| " + r.n + " | " + cell(r.item) + " | " + cell(r.attack) + " | " + cell(r.expected) + " | " + cell(r.before) + " | " + (r.pass ? "OK" : "**FAILED**") + ": " + cell(r.actual) + " | " + cell(r.changed) + " |"),
   ].join("\n");
   const stamp = new Date().toISOString();
-  const entry = \`## Day 73 security re-run — \${stamp}
-
-The ten original attacks were re-run against the Day 72/73 application, followed by three checks for the new surface area. Results below are copied from this execution; a failed row is not silently changed to "pass".
-
-### Original attacks 1–10
-\${table(original)}
-
-### New Day 73 attacks 11–13
-\${table(day73)}
-
-### Extra checks
-\${table(extra)}
-
-\`;
+  const entry = [
+    "## Day 73 security re-run — " + stamp,
+    "",
+    "The ten original attacks were re-run against the Day 72/73 application, followed by three checks for the new surface area. Results below are copied from this execution; a failed row is not silently changed to pass.",
+    "",
+    "### Original attacks 1–10",
+    table(original),
+    "",
+    "### New Day 73 attacks 11–13",
+    table(day73),
+    "",
+    "### Extra checks",
+    table(extra),
+    "",
+  ].join("\n");
   const previous = readFileSync("SECURITY.md", "utf8");
   writeFileSync("SECURITY.md", previous.trimEnd() + "\n\n" + entry);
   console.log("\nAppended the dated Day 73 run to SECURITY.md; the Day 63 evidence was preserved.");
