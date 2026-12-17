@@ -104,38 +104,38 @@ export class NotificationsService {
   //
   // THE DECISION (docs/day68-decisions.md): placing an order must NOT depend on Redis. If the queue write fails or times out, the
   // confirmation is sent in-process exactly as on Day 65 (best effort) and the failure is logged at ERROR so somebody sees it.
-  orderPlaced(order: Order): void {
-    void this.enqueueConfirmation(order).catch((error: unknown) => {
-      this.logger.error({ orderId: order.id, error: describe(error) }, `confirmation could not be queued or sent for order ${order.id}`);
+  orderPlaced(order: Order, requestId?: string): void {
+    void this.enqueueConfirmation(order, requestId).catch((error: unknown) => {
+      this.logger.error({ orderId: order.id, ...(requestId ? { requestId } : {}), error: describe(error) }, `confirmation could not be queued or sent for order ${order.id}`);
     });
   }
 
-  private async enqueueConfirmation(order: Order): Promise<void> {
+  private async enqueueConfirmation(order: Order, requestId?: string): Promise<void> {
     if (this.queue === undefined) {
-      await this.confirmOrder(order); // no queue wired: Day 65's behaviour
+      await this.confirmOrder(order, requestId); // no queue wired: Day 65's behaviour
       return;
     }
     try {
       const timeoutMs = envMs(this.config.get<string>("QUEUE_ADD_TIMEOUT_MS"), 1_500);
       // the payload is an ID, never the order: the job may run minutes later, after the order has changed
       await withTimeout(
-        this.queue.add(JOB.orderConfirmed, { orderId: order.id }, { jobId: jobIds.orderConfirmed(order.id) }),
+        this.queue.add(JOB.orderConfirmed, { orderId: order.id, ...(requestId ? { requestId } : {}) }, { jobId: jobIds.orderConfirmed(order.id) }),
         timeoutMs,
         "queue.add",
       );
-      this.logger.info({ orderId: order.id }, "confirmation queued");
+      this.logger.info({ orderId: order.id, ...(requestId ? { requestId } : {}) }, "confirmation queued");
     } catch (error) {
-      this.logger.error({ orderId: order.id, error: describe(error) }, `queue unavailable: confirming order ${order.id} in-process instead`);
-      await this.confirmOrder(order);
+      this.logger.error({ orderId: order.id, ...(requestId ? { requestId } : {}), error: describe(error) }, `queue unavailable: confirming order ${order.id} in-process instead`);
+      await this.confirmOrder(order, requestId);
     }
   }
 
   // Day 65's contract, unchanged: resolves true when a message was sent, false when nothing was, and NEVER rejects for a failure.
-  async confirmOrder(order: Order): Promise<boolean> {
+  async confirmOrder(order: Order, requestId?: string): Promise<boolean> {
     try {
-      return await this.deliverConfirmation(order, false);
+      return await this.deliverConfirmation(order, false, requestId);
     } catch (error) {
-      this.logger.error({ orderId: order.id, error: describe(error) }, `confirmation failed for order ${order.id}`);
+      this.logger.error({ orderId: order.id, ...(requestId ? { requestId } : {}), error: describe(error) }, `confirmation failed for order ${order.id}`);
       return false;
     }
   }
@@ -144,7 +144,7 @@ export class NotificationsService {
   // true = a message went out now; false = nothing to do (a duplicate, or no owner), which is a success for the job.
   // strict: with the Redis mark unreachable, a worker must fail and retry (it cannot know whether this was already sent);
   // the in-process fallback must not (Redis being down is exactly why it is running, and a missing email is worse than a rare duplicate).
-  async deliverConfirmation(order: Order, strict = true): Promise<boolean> {
+  async deliverConfirmation(order: Order, strict = true, requestId?: string): Promise<boolean> {
     const key = `order-confirmed:${order.id}`;
 
     // The recipient is the USER WHO OWNS THE ORDER, resolved here: never an address from a request body (Day 62's ownership
@@ -189,7 +189,7 @@ export class NotificationsService {
       });
 
       await this.mailer.send({ to: owner.email, subject, html, text, idempotencyKey: key });
-      this.logger.info({ orderId: order.id, userId: owner.id }, "confirmation sent"); // an id, never the address
+      this.logger.info({ orderId: order.id, userId: owner.id, ...(requestId ? { requestId } : {}) }, "confirmation sent"); // an id, never the address
     } catch (error) {
       this.ledger.release(key); // a failure must not block a retry
       throw error; // the worker retries; the in-process path logs it (confirmOrder)
