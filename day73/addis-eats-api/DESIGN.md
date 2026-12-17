@@ -1,7 +1,7 @@
 # Addis Eats API — Backend Capstone Design
 
 **Module:** 4 — NestJS backend capstone  
-**Design baseline:** Day 70 integration handover  
+**Design baseline:** Day 70 integration handover, reconciled through Day 74  
 **Implementation update:** Day 74 documentation and observability handover  
 **Application:** Addis Eats API  
 **Status:** Implementation and verification handover for Day 74 polish and Day 75 review  
@@ -15,7 +15,7 @@
 - Added `POST /api/v1/auth/logout`. It clears the user's single stored refresh-token hash; refresh is revoked across devices, while already-issued access tokens remain valid until expiry (normally no more than 15 minutes).
 - Extracted the order state transition table into `orders/order.transitions.ts` and added table-driven tests for all 25 source/target pairs.
 - The nested restaurant-menu route, server-side unit-price snapshots, common `Page<T>` shape and santim-valued money were already present in the Day 70 implementation. Day 72 adds regression assertions rather than duplicate implementations.
-- The updated OpenAPI snapshot contains 24 HTTP operations. The Day 72 CI run [#7](https://github.com/tsega-ab1/codeops-portfolio/actions/runs/50019184979) passed `npm ci`, `npm run build`, 24 Jest suites (278 tests) and `npm run test:api:check` (56 requests, 29 expected refusals, all test/pre-request scripts parse). The full Newman API run remains unverified because it requires the configured local API, Redis and Postman environment.
+- The Day 72 historical OpenAPI snapshot contained 24 HTTP operations. Day 72 CI run [#7](https://github.com/tsega-ab1/codeops-portfolio/actions/runs/50019184979) passed `npm ci`, `npm run build`, 24 Jest suites (278 tests) and `npm run test:api:check` (56 requests, 29 expected refusals, all test/pre-request scripts parse). The later Day 73 CI run #10 closed the full Newman verification gap with 62 requests and 66 assertions passing.
 
 ## 1. Purpose and scope
 
@@ -133,7 +133,7 @@ The Day 72 transition table and its 25-pair spec intentionally contain **five** 
 
 **Base URL:** `/api/v1`  
 **Authentication:** `Authorization: Bearer <accessToken>` on protected routes. Public routes are explicitly identified below.  
-**Specification source:** the Day 72 `openapi.json` snapshot. The table below lists all 24 HTTP operations currently documented; it is not a promise that unlisted future routes already exist.
+**Specification source:** the committed `openapi.json` generated from the current Day 74 application code. The table below lists all 24 HTTP operations currently documented; it is not a promise that unlisted future routes already exist.
 
 ### 3.1 Endpoint inventory
 
@@ -164,7 +164,7 @@ The Day 72 transition table and its 25-pair spec intentionally contain **five** 
 | `GET /restaurants/{restaurantId}/dishes` | Public | 200 | 400 malformed id/query, 404 restaurant missing. |
 | `GET /restaurants/{restaurantId}/dishes/{dishId}` | Public | 200 | 400 malformed id, 404 restaurant or dish missing / dish not in parent menu. |
 
-The route list is taken from the Day 72 OpenAPI snapshot, with the Day 73 POST /orders 403 role response added to the contract. Role and policy checks are more specific than a simple role label: order visibility depends on ownership/assignment, dish updates use DishPolicy, and restaurant image/menu writes are restricted to the restaurant associated with the caller.
+The route list is taken from the current Day 74 OpenAPI snapshot. The inventory covers all 24 HTTP operations. Role and policy checks are more specific than a simple role label: order visibility depends on ownership/assignment, dish updates use DishPolicy, and restaurant image/menu writes are restricted to the restaurant associated with the caller.
 
 ### 3.2 Request and response conventions
 
@@ -226,7 +226,7 @@ The controller translates HTTP input into application calls. DTOs validate reque
 
 ### 4.2 Nest module graph
 
-The following graph reflects the Day 70 module inventory rather than the simplified teaching-slide example.
+The following graph reflects the current Nest module inventory rather than the simplified teaching-slide example.
 
 ```mermaid
 flowchart TD
@@ -277,7 +277,7 @@ flowchart TD
 - Jobs orchestrates feature services; feature modules do not depend on the worker module.
 - `src/common/` is a shared code directory, not a Nest `CommonModule`.
 - Debug and concurrency demo modules are excluded from production.
-- The module graph contains no intentional `forwardRef()` relationship at the Day 70 baseline.
+- The module graph contains no intentional `forwardRef()` relationship in the current implementation.
 
 ### 4.3 Cross-cutting request pipeline
 
