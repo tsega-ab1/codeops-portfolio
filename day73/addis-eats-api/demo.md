@@ -21,6 +21,15 @@ npm run start:dev 2>&1 | tee /tmp/addis-eats-day74.log
 
 The API creates the development accounts and sample records during application startup. There is no separate `npm run seed` command. Use the same password from `SEED_PASSWORD` for the five development accounts.
 
+Prepare the local Newman environment before rehearsing step 8:
+
+```bash
+cp postman/local.postman_environment.example.json postman/local.postman_environment.json
+node -e 'const fs=require("node:fs"); const p="postman/local.postman_environment.json"; const e=JSON.parse(fs.readFileSync(p,"utf8")); const b=e.values.find(v=>v.key==="baseUrl"); b.value="http://127.0.0.1:3000/api/v1"; fs.writeFileSync(p, JSON.stringify(e,null,2)+"\n");'
+```
+
+Install Newman and its HTML reporter if they are not available: `npm install -g newman newman-reporter-htmlextra`.
+
 Keep the API terminal open. Open a second terminal in this folder and load the environment for the demo:
 
 ```bash
