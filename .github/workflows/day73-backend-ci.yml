@@ -120,7 +120,9 @@ jobs:
         run: npm install --global newman newman-reporter-htmlextra
 
       - name: Prepare local Postman environment
-        run: cp postman/local.postman_environment.example.json postman/local.postman_environment.json
+        run: |
+          cp postman/local.postman_environment.example.json postman/local.postman_environment.json
+          node -e 'const fs=require("node:fs"); const p="postman/local.postman_environment.json"; const e=JSON.parse(fs.readFileSync(p,"utf8")); const b=e.values.find(v=>v.key==="baseUrl"); if(!b) throw new Error("baseUrl missing from Postman environment"); b.value="http://127.0.0.1:3000/api/v1"; fs.writeFileSync(p, JSON.stringify(e,null,2)+"\n");'
 
       - name: Run the full Postman/Newman collection
         run: npm run test:api
