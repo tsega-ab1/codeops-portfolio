@@ -25,6 +25,8 @@ export function setupSwagger(app: INestApplication): OpenAPIObject {
     .addTag("dishes", "Items on a restaurant menu")
     .addTag("orders", "Customer orders and their status")
     .addTag("delivery-fees", "What delivery costs in each area")
+    .addTag("auth", "Registration, sign-in, token rotation and logout")
+    .addTag("health", "Unauthenticated platform health check")
     .addBearerAuth({ type: "http", scheme: "bearer", bearerFormat: "JWT" }, "bearer")
     .build();
 
