@@ -5,7 +5,7 @@ import { OrderNotFoundError } from "../orders/order.errors.js";
 import type { Order } from "../orders/order.types.js";
 import type { OrdersService } from "../orders/orders.service.js";
 import { WatchOrderDto } from "./dto/watch-order.dto.js";
-import { AUTH_EXPIRED_EVENT, MAX_WATCHED_ORDERS } from "./events.js";
+import { AUTH_EXPIRED_EVENT, DISH_EVENTS, MAX_WATCHED_ORDERS } from "./events.js";
 import { OrdersGateway, wsValidationPipe } from "./orders.gateway.js";
 import type { SocketUser, WsAuthService } from "./ws-auth.service.js";
 
@@ -207,3 +207,19 @@ describe("OrdersGateway: events out (the service said what happened; the gateway
     expect(emitted.every((e) => e.rooms.length > 0)).toBe(true);
   });
 });
+
+describe("OrdersGateway: restaurant menu events", () => {
+  it("pushes a dish update to the owning restaurant room only", () => {
+    const gateway = setup(user());
+    gateway.onDishUpdated({ dishId: 3, restaurantId: 2, priceSantim: 29100 });
+
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0]).toMatchObject({
+      rooms: ["restaurant:2"],
+      event: DISH_EVENTS.updated,
+      payload: { dishId: 3, priceSantim: 29100 },
+    });
+    expect(emitted[0]?.payload).toHaveProperty("at");
+  });
+});
+

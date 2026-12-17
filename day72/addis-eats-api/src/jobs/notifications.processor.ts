@@ -6,6 +6,8 @@ import { NotificationsService } from "../notifications/notifications.service.js"
 import { OrderNotFoundError } from "../orders/order.errors.js";
 import { OrdersService } from "../orders/orders.service.js";
 import { JOB, NOTIFICATIONS_QUEUE } from "../queue/queue.constants.js";
+import { ORDER_STATUSES } from "../orders/order.types.js";
+import type { OrderStatus } from "../orders/order.types.js";
 import { logCompleted, logFailed } from "./job-log.js";
 
 // THROWING IS HOW A JOB FAILS: no status codes, no filters. A throw here is retried with backoff; after the last attempt the job
@@ -20,7 +22,7 @@ export class NotificationsProcessor extends WorkerHost {
     super();
   }
 
-  async process(job: Job<{ orderId: number }>): Promise<void> {
+  async process(job: Job<{ orderId: number; from?: OrderStatus; to?: OrderStatus }>): Promise<void> {
     switch (job.name) {
       case JOB.orderConfirmed: {
         const orderId = job.data?.orderId;
@@ -34,6 +36,25 @@ export class NotificationsProcessor extends WorkerHost {
           throw error;
         }
         await this.notifications.deliverConfirmation(order); // throws when the send fails: BullMQ retries with backoff
+        return;
+      }
+      case JOB.orderStatusChanged: {
+        const { orderId, from, to } = job.data ?? {};
+        const isStatus = (value: unknown): value is OrderStatus =>
+          typeof value === "string" && ORDER_STATUSES.some((status) => status === value);
+        if (!Number.isInteger(orderId) || !isStatus(from) || !isStatus(to)) {
+          throw new UnrecoverableError("order-status-changed needs an integer orderId and valid from/to statuses");
+        }
+        let order;
+        try {
+          order = this.orders.find(orderId);
+        } catch (error) {
+          if (error instanceof OrderNotFoundError) {
+            throw new UnrecoverableError(`order ${orderId} no longer exists`);
+          }
+          throw error;
+        }
+        await this.notifications.deliverStatusUpdate(order, from, to);
         return;
       }
       default:

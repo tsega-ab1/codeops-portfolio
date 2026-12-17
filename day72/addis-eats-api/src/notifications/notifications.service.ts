@@ -11,7 +11,7 @@ import { maskEmailsIn } from "../mail/mask-email.js";
 import { MAILER } from "../mail/mailer.service.js";
 import type { MailerService } from "../mail/mailer.service.js";
 import { renderOrderConfirmed } from "../mail/render-template.js";
-import type { Order } from "../orders/order.types.js";
+import type { Order, OrderStatus } from "../orders/order.types.js";
 import { JobMarks } from "../queue/job-marks.js";
 import { JOB, NOTIFICATIONS_QUEUE, jobIds } from "../queue/queue.constants.js";
 import { RestaurantsService } from "../restaurants/restaurants.service.js";
@@ -32,6 +32,72 @@ export class NotificationsService {
     @Optional() @InjectQueue(NOTIFICATIONS_QUEUE) private readonly queue?: Queue,
     @Optional() private readonly marks?: JobMarks,
   ) {}
+
+  // Domain listener calls this without awaiting it: the request path only emits an in-process event.
+  // Redis stores the notification job; a worker sends the email with retry and idempotency.
+  orderStatusChanged(orderId: number, from: OrderStatus, to: OrderStatus): void {
+    if (this.queue === undefined) {
+      this.logger.warn({ orderId, from, to }, "status notification not queued: notifications queue is not configured");
+      return;
+    }
+    void this.enqueueStatusChange(orderId, from, to).catch((error: unknown) => {
+      this.logger.error({ orderId, from, to, error: describe(error) }, `status notification could not be queued for order ${orderId}`);
+    });
+  }
+
+  private async enqueueStatusChange(orderId: number, from: OrderStatus, to: OrderStatus): Promise<void> {
+    const queue = this.queue;
+    if (queue === undefined) return;
+    const timeoutMs = envMs(this.config.get<string>("QUEUE_ADD_TIMEOUT_MS"), 1_500);
+    await withTimeout(
+      queue.add(
+        JOB.orderStatusChanged,
+        { orderId, from, to },
+        { jobId: jobIds.orderStatusChanged(orderId, to) },
+      ),
+      timeoutMs,
+      "queue.add order status",
+    );
+    this.logger.info({ orderId, from, to }, "order status notification queued");
+  }
+
+  // Worker-only path: a thrown mail failure makes BullMQ retry with backoff. The request handler never calls this.
+  async deliverStatusUpdate(order: Order, from: OrderStatus, to: OrderStatus): Promise<boolean> {
+    if (order.customerId === undefined) {
+      this.logger.warn({ orderId: order.id }, "no status notification: order has no customer owner");
+      return false;
+    }
+    const owner = await this.users.findById(order.customerId);
+    if (!owner || owner.id !== order.customerId) {
+      this.logger.error({ orderId: order.id, customerId: order.customerId }, "status notification not sent: order owner could not be resolved");
+      return false;
+    }
+
+    const key = `order-status:${order.id}:${to}`;
+    if (await this.alreadyDone(key, true)) {
+      this.logger.info({ orderId: order.id, to }, "status notification already sent: skipped");
+      return false;
+    }
+    if (!this.ledger.claim(key)) {
+      this.logger.info({ orderId: order.id, to }, "status notification already claimed: skipped");
+      return false;
+    }
+
+    const subject = `Update for your Addis Eats order #${order.id}`;
+    const text = `Your order #${order.id} status changed from ${from} to ${to}. Open Addis Eats to see the latest order details.`;
+    const html = `<p>Your order <strong>#${order.id}</strong> status changed from <strong>${from}</strong> to <strong>${to}</strong>.</p><p>Open Addis Eats to see the latest order details.</p>`;
+
+    try {
+      await this.mailer.send({ to: owner.email, subject, html, text, idempotencyKey: key });
+      this.logger.info({ orderId: order.id, userId: owner.id, from, to }, "order status notification sent");
+    } catch (error) {
+      this.ledger.release(key);
+      throw error;
+    }
+
+    await this.markDone(key);
+    return true;
+  }
 
   // DAY 68: the order is saved, so the confirmation becomes a JOB: a durable record in Redis that a worker will do, retry and log.
   // This still returns at once and never throws, and it deliberately does not make the request wait for Redis beyond a short timeout.

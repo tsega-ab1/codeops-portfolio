@@ -11,6 +11,7 @@ import { SmtpMailerService } from "../mail/smtp-mailer.service.js";
 import { RestaurantsModule } from "../restaurants/restaurants.module.js";
 import { UsersModule } from "../users/users.module.js";
 import { NotificationsService } from "./notifications.service.js";
+import { OrderStatusNotificationListener } from "./order-status.listener.js";
 import { SentLedger } from "./sent-ledger.js";
 
 @Module({
@@ -40,6 +41,7 @@ import { SentLedger } from "./sent-ledger.js";
     },
     SentLedger,
     NotificationsService,
+    OrderStatusNotificationListener,
   ],
   exports: [NotificationsService],
 })

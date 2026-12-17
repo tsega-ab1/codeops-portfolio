@@ -12,7 +12,7 @@ const users = new Map([
   [3, { id: 3, email: "dawit@example.et" }],
 ]);
 
-function setup(restaurantName = "Yod Abyssinia") {
+function setup(restaurantName = "Yod Abyssinia", queue?: { add: jest.Mock }) {
   const sent: SendMailInput[] = [];
   const mailer = { send: jest.fn(async (input: SendMailInput) => void sent.push(input)) };
   const calls = { info: [] as unknown[][], warn: [] as unknown[][], error: [] as unknown[][] };
@@ -28,8 +28,9 @@ function setup(restaurantName = "Yod Abyssinia") {
     { findOne: () => ({ id: 1, name: restaurantName }) } as unknown as RestaurantsService,
     new SentLedger(),
     { get: () => undefined } as unknown as ConfigService,
+    queue as never,
   );
-  return { service, mailer, sent, calls };
+  return { service, mailer, sent, calls, queue };
 }
 
 const order = (over: Partial<Order> = {}): Order => ({
@@ -188,3 +189,58 @@ describe("NotificationsService: the order confirmation", () => {
     });
   });
 });
+
+describe("NotificationsService: order status changes", () => {
+  it("enqueues only the order id and transition, with a stable job id", async () => {
+    const queue = { add: jest.fn(async () => undefined) };
+    const { service } = setup("Yod Abyssinia", queue);
+    service.orderStatusChanged(4821, "PREPARING", "ON_THE_WAY");
+    await settle();
+
+    expect(queue.add).toHaveBeenCalledWith(
+      "order-status-changed",
+      { orderId: 4821, from: "PREPARING", to: "ON_THE_WAY" },
+      { jobId: "order-status-4821-on_the_way" },
+    );
+  });
+
+  it("does not block the caller or throw when queue insertion fails", async () => {
+    const queue = { add: jest.fn().mockRejectedValue(new Error("redis unavailable")) };
+    const { service, calls } = setup("Yod Abyssinia", queue);
+    expect(service.orderStatusChanged(4821, "PREPARING", "ON_THE_WAY")).toBeUndefined();
+    await settle();
+    await settle();
+    expect(calls.error.length).toBeGreaterThan(0);
+  });
+
+  it("sends the status record to the customer who owns the order", async () => {
+    const { service, sent } = setup();
+    await expect(service.deliverStatusUpdate(order(), "PREPARING", "ON_THE_WAY")).resolves.toBe(true);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.to).toBe("almaz@example.et");
+    expect(sent[0]?.subject).toBe("Update for your Addis Eats order #4821");
+    expect(sent[0]?.text).toContain("PREPARING to ON_THE_WAY");
+    expect(sent[0]?.idempotencyKey).toBe("order-status:4821:ON_THE_WAY");
+  });
+
+  it("sends the same transition only once", async () => {
+    const { service, mailer } = setup();
+    expect(await service.deliverStatusUpdate(order(), "PREPARING", "ON_THE_WAY")).toBe(true);
+    expect(await service.deliverStatusUpdate(order(), "PREPARING", "ON_THE_WAY")).toBe(false);
+    expect(mailer.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("releases the in-process claim when mail fails so a worker retry can send", async () => {
+    const { service, mailer } = setup();
+    mailer.send.mockRejectedValueOnce(new Error("provider down"));
+    await expect(service.deliverStatusUpdate(order(), "PREPARING", "ON_THE_WAY")).rejects.toThrow("provider down");
+    await expect(service.deliverStatusUpdate(order(), "PREPARING", "ON_THE_WAY")).resolves.toBe(true);
+  });
+
+  it("does not send when the order has no customer owner", async () => {
+    const { service, sent } = setup();
+    await expect(service.deliverStatusUpdate(order({ customerId: undefined }), "PREPARING", "ON_THE_WAY")).resolves.toBe(false);
+    expect(sent).toHaveLength(0);
+  });
+});
+
