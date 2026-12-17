@@ -16,7 +16,7 @@ Set unique `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` values (32+ characters e
 ```bash
 sudo systemctl start redis-server
 redis-cli ping
-npm run start:dev
+npm run start:dev 2>&1 | tee /tmp/addis-eats-day74.log
 ```
 
 The API creates the development accounts and sample records during application startup. There is no separate `npm run seed` command. Use the same password from `SEED_PASSWORD` for the five development accounts.
@@ -29,6 +29,7 @@ set -a
 set +a
 export TEST_PASSWORD="$SEED_PASSWORD"
 export BASE_URL="http://127.0.0.1:3000/api/v1"
+export APP_LOG="/tmp/addis-eats-day74.log"
 ```
 
 ## The eight steps
@@ -39,7 +40,7 @@ export BASE_URL="http://127.0.0.1:3000/api/v1"
 | 2 | Log in as Almaz and create an order using the HTTP client/Postman collection. | “The server derives ownership and the total; the client sends dish lines, not a total.” | HTTP 201 and a Location header. |
 | 3 | Run the request trace check: `node scripts/log-correlation-demo.mjs`. | “One request ID is carried from the HTTP request into the queued email job and worker logs.” | Six log events share one `requestId`; no token, email or phone in the log. |
 | 4 | Log in as Dawit and request Almaz’s order ID. | “The API returns 404 rather than revealing that another customer’s order exists.” | The same hidden-resource response used for a nonexistent order. |
-| 5 | Create a harmless text file named `/tmp/shell.php`, then upload it as an image: | “The API judges the bytes, not the extension or the multipart MIME label.” | HTTP 422. |
+| 5 | Create a harmless text file named `/tmp/shell.php`. Authenticate as the seeded restaurant account (`abyssinia@example.et`, linked to restaurant 1), because Almaz is a customer and is correctly refused by the role guard before upload validation: | “The API judges the bytes, not the extension or the multipart MIME label.” | HTTP 422. |
 | 6 | Run `node scripts/dish-room-demo.mjs`. | “The owning restaurant receives the dish update; the unrelated staff socket does not.” | Live two-client Socket.IO room check. |
 | 7 | Show `./tmp/mail` and the worker log lines for the order. | “Email delivery happens off the request path; the worker retries provider failures and keeps failed jobs inspectable.” | Rendered email file, job started/sent/completed lines. |
 | 8 | Run `npm run test:api`. | “The same contract is exercised as a black-box client; the latest verified collection has 62 requests and 66 assertions.” | Newman report and exit code 0. |
@@ -65,9 +66,10 @@ curl -i "$BASE_URL/orders/$ORDER_ID" \
 ### Step 5 — exact upload refusal
 
 ```bash
+YOD_TOKEN=$(curl -fsS "$BASE_URL/auth/login" -H 'content-type: application/json' -d '{"email":"abyssinia@example.et","password":"'"$TEST_PASSWORD"'"}' | jq -r .accessToken)
 printf '%s\n' '<?php echo "not an image";' > /tmp/shell.php
 curl -i -X POST "$BASE_URL/dishes/1/image" \
-  -H "Authorization: Bearer $ALMAZ_TOKEN" \
+  -H "Authorization: Bearer $YOD_TOKEN" \
   -F 'file=@/tmp/shell.php;filename=shell.jpg;type=image/jpeg'
 ```
 
