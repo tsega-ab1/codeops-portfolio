@@ -120,6 +120,13 @@ jobs:
           echo "API did not become healthy"
           exit 1
 
+      - name: Trace an order request through the confirmation worker
+        run: node scripts/log-correlation-demo.mjs
+        env:
+          TEST_PASSWORD: Backend-Capstone-CI-Password-73
+          BASE_URL: http://127.0.0.1:3000/api/v1
+          APP_LOG: /tmp/addis-eats-day74.log
+
       - name: Run the 45-cell authorization matrix
         run: TEST_PASSWORD="$SEED_PASSWORD" bash scripts/authz-matrix.sh
 
@@ -143,13 +150,6 @@ jobs:
         run: npm run test:api
         env:
           TEST_PASSWORD: Backend-Capstone-CI-Password-73
-
-      - name: Trace an order request through the confirmation worker
-        run: node scripts/log-correlation-demo.mjs
-        env:
-          TEST_PASSWORD: Backend-Capstone-CI-Password-73
-          BASE_URL: http://127.0.0.1:3000/api/v1
-          APP_LOG: /tmp/addis-eats-day74.log
 
       - name: Upload Day 74 assessment evidence
         if: always()
