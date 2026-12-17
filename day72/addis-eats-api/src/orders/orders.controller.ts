@@ -72,6 +72,7 @@ export class OrdersController {
   }
 
   @Post() // 201 + a Location header pointing at the new order
+  @Roles("customer", "staff") // couriers and restaurant accounts do not place customer orders
   @UseInterceptors(LocationInterceptor)
   @ApiOperation({
     summary: "Place an order",
@@ -88,6 +89,7 @@ export class OrdersController {
   @ApiErrors({
     400: "Validation failed: a field is missing or malformed, an undeclared field was sent (including totalSantim), lines is empty, or paymentMethod is TELEBIRR without a phone.",
     401: "Missing, invalid or expired access token.",
+    403: "Only customers and staff may create orders.",
     404: "The restaurant does not exist.",
     409: "The restaurant is closed and is not taking orders.",
     422: "A dish in the lines is not on that restaurant's menu.",

@@ -421,7 +421,7 @@
         ]
       },
       "post": {
-        "description": "Send the lines, not a total: the server prices the order from the menu, and records you as its owner. The checks run in a fixed order: the restaurant exists (404), it is open (409), every dish is on its menu (422), then the order is priced and saved.",
+        "description": "Send the lines, not a total: the server prices the order from the menu, and records you as its owner. The checks run in a fixed order: the restaurant exists (404), it is open (409), every dish is on its menu (422), then the order is priced and saved. Only customer and staff roles may place orders.",
         "operationId": "OrdersController_create_v1",
         "parameters": [],
         "requestBody": {
@@ -465,6 +465,16 @@
           },
           "401": {
             "description": "Missing, invalid or expired access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only customers and staff may create orders.",
             "content": {
               "application/json": {
                 "schema": {
