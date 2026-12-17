@@ -2037,11 +2037,272 @@
           }
         ]
       }
+    },
+    "/api/v1/support-messages": {
+      "post": {
+        "description": "Returns at once with `triageStatus: PENDING`. The message is classified in the background (never inside this request), so a slow or failing AI provider cannot fail it. Poll `GET /support-messages/{id}`: the status becomes CLASSIFIED, or FALLBACK when the model could not be used.",
+        "operationId": "SupportController_create_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSupportMessageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportMessageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The text is missing, shorter than 3 or longer than 1000 characters, or an undeclared field was sent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many messages from this address. Wait the number of seconds in the Retry-After header.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send a support message",
+        "tags": [
+          "support"
+        ]
+      },
+      "get": {
+        "description": "Staff see every message (the triage queue: filter by category and urgency); a customer sees their own.",
+        "operationId": "SupportController_findAll_v1",
+        "parameters": [
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "description": "Only messages triaged into this category.",
+            "schema": {
+              "enum": [
+                "DELIVERY_FAILURE",
+                "FOOD_QUALITY",
+                "PAYMENT",
+                "ACCOUNT",
+                "OTHER"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "urgency",
+            "required": false,
+            "in": "query",
+            "description": "Only messages with this urgency.",
+            "schema": {
+              "enum": [
+                "LOW",
+                "HIGH"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": true,
+            "in": "query",
+            "description": "How many items to return, 1 to 50.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "offset",
+            "required": true,
+            "in": "query",
+            "description": "How many items to skip, for the next page.",
+            "schema": {
+              "minimum": 0,
+              "default": 0,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of support messages, newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "total",
+                    "limit",
+                    "offset"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SupportMessageResponse"
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "example": 14,
+                      "description": "How many rows matched, counted before paging."
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "example": 20
+                    },
+                    "offset": {
+                      "type": "integer",
+                      "example": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A query parameter is not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List support messages",
+        "tags": [
+          "support"
+        ]
+      }
+    },
+    "/api/v1/support-messages/{id}": {
+      "get": {
+        "description": "Staff also see the audit block: the prompt version, exactly what was sent to the model, and what came back.",
+        "operationId": "SupportController_findOne_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportMessageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The id is not a whole number.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No message has that id, or it is not yours to see. The two answers are identical on purpose.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get one support message",
+        "tags": [
+          "support"
+        ]
+      }
     }
   },
   "info": {
     "title": "Addis Eats API",
-    "description": "Food delivery for Addis Ababa.\n\n**Money is in santim, not birr.** 24000 santim is 240.00 ETB. Prices and totals are always whole numbers.\n**Phone numbers are TeleBirr numbers:** `09xxxxxxxx` or `+2519xxxxxxxx`.\n\n**Orders are priced by the server.** You send the lines (a dish and a quantity); the total is computed from the menu. Sending a `totalSantim` is rejected.\n\n**Every error has the same five fields:** `statusCode`, `message`, `path`, `timestamp`, `requestId`. Quote the `x-request-id` response header (it is the same id) when you report a problem.\nA request that takes longer than 5 seconds answers **408**, and an unexpected failure answers **500** with a generic message.\n\n**Authentication:** register with `POST /auth/register`, log in with `POST /auth/login`, then click **Authorize** and paste the access token. Browsing restaurants, dishes and delivery fees is open. Everything else needs a token, and changing or cancelling an order needs the staff role.",
+    "description": "Food delivery for Addis Ababa.\n\n**Money is in santim, not birr.** 24000 santim is 240.00 ETB. Prices and totals are always whole numbers.\n**Phone numbers are TeleBirr numbers:** `09xxxxxxxx` or `+2519xxxxxxxx`.\n\n**Orders are priced by the server.** You send the lines (a dish and a quantity); the total is computed from the menu. Sending a `totalSantim` is rejected.\n\n**Every error has the same five fields:** `statusCode`, `message`, `path`, `timestamp`, `requestId`. Quote the `x-request-id` response header (it is the same id) when you report a problem.\nA request that takes longer than 5 seconds answers **408**, and an unexpected failure answers **500** with a generic message.\n\n**Authentication:** register with `POST /auth/register`, log in with `POST /auth/login`, then click **Authorize** and paste the access token. Browsing restaurants, dishes and delivery fees is open. Everything else needs a token. Customers can read their own orders and cancel their own pending orders; assigned couriers can move their assigned orders through the allowed status transitions; staff can perform staff-only operations.",
     "version": "1.0",
     "contact": {}
   },
@@ -2069,6 +2330,10 @@
     {
       "name": "health",
       "description": "Unauthenticated platform health check"
+    },
+    {
+      "name": "support",
+      "description": "Customer support messages and assisted triage"
     }
   ],
   "servers": [],
@@ -2687,6 +2952,142 @@
             "description": "Whole santim. 32500 is 325.00 ETB."
           }
         }
+      },
+      "CreateSupportMessageDto": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "What the customer wants to say, in English or Amharic. At most 1000 characters: every character is a token we pay for.",
+            "minLength": 3,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "TriageAuditResponse": {
+        "type": "object",
+        "properties": {
+          "promptVersion": {
+            "type": "string",
+            "example": "a3f9c2d1",
+            "description": "A hash of the prompt file used."
+          },
+          "model": {
+            "type": "string",
+            "example": "gpt-4o-mini"
+          },
+          "sentText": {
+            "type": "string",
+            "description": "Exactly what was sent to the model, after phone numbers, emails, links and the author's name were removed."
+          },
+          "rawOutput": {
+            "type": "string",
+            "description": "What the model replied (cut short). Untrusted text: never render it as HTML."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "timeout",
+              "budget",
+              "provider",
+              "not_json",
+              "invalid_values"
+            ],
+            "description": "Why the fallback was used."
+          },
+          "inTok": {
+            "type": "number",
+            "example": 160
+          },
+          "outTok": {
+            "type": "number",
+            "example": 18
+          },
+          "cached": {
+            "type": "boolean",
+            "example": false
+          },
+          "ms": {
+            "type": "number",
+            "example": 412,
+            "description": "Milliseconds the model call took."
+          }
+        },
+        "required": [
+          "promptVersion",
+          "model",
+          "sentText",
+          "inTok",
+          "outTok",
+          "cached",
+          "ms"
+        ]
+      },
+      "SupportMessageResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "example": 1
+          },
+          "customerId": {
+            "type": "number",
+            "example": 2,
+            "description": "The user who wrote it."
+          },
+          "text": {
+            "type": "string",
+            "example": "My food never arrived"
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-05T09:30:00.000Z"
+          },
+          "triageStatus": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "CLASSIFIED",
+              "FALLBACK"
+            ],
+            "description": "PENDING until the triage has run. FALLBACK means the model could not be used, so a human triages it."
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "DELIVERY_FAILURE",
+              "FOOD_QUALITY",
+              "PAYMENT",
+              "ACCOUNT",
+              "OTHER"
+            ]
+          },
+          "urgency": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "HIGH"
+            ]
+          },
+          "triage": {
+            "description": "Staff only.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TriageAuditResponse"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "customerId",
+          "text",
+          "createdAt",
+          "triageStatus"
+        ]
       }
     }
   }
