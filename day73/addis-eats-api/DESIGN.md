@@ -133,7 +133,7 @@ The Day 72 transition table and its 25-pair spec intentionally contain **five** 
 
 **Base URL:** `/api/v1`  
 **Authentication:** `Authorization: Bearer <accessToken>` on protected routes. Public routes are explicitly identified below.  
-**Specification source:** the committed `openapi.json` generated from the current Day 74 application code. The table below lists all 24 HTTP operations currently documented; it is not a promise that unlisted future routes already exist.
+**Specification source:** the committed `openapi.json` generated from the current Day 74 application code. The table below lists all 27 HTTP operations currently documented; it is not a promise that unlisted future routes already exist.
 
 ### 3.1 Endpoint inventory
 
@@ -162,9 +162,9 @@ The Day 72 transition table and its 25-pair spec intentionally contain **five** 
 | `PATCH /dishes/{id}` | Staff or owner restaurant user | 200 | 400 malformed/empty patch or undeclared field, 401 unauthenticated, 403 wrong owner/role, 404 missing dish. |
 | `POST /dishes/{id}/image` | Staff or owner restaurant user | 201 | 400 malformed upload, 401, 403, 404, 413 size, 422 invalid image, 429. |
 | `GET /restaurants/{restaurantId}/dishes` | Public | 200 | 400 malformed id/query, 404 restaurant missing. |
-| `GET /restaurants/{restaurantId}/dishes/{dishId}` | Public | 200 | 400 malformed id, 404 restaurant or dish missing / dish not in parent menu. |
+| `GET /restaurants/{restaurantId}/dishes/{dishId}` | Public | 200 | 400 malformed id, 404 restaurant or dish missing / dish not in parent menu. |\n| `POST /support-messages` | Bearer (message owner comes from token) | 201 | 400 invalid text, 401 unauthenticated, 429 support-message rate limit. Triage is asynchronous. |\n| `GET /support-messages` | Bearer | 200 | 400 invalid query, 401 unauthenticated. Staff see all; other users see their own messages. |\n| `GET /support-messages/{id}` | Bearer | 200 | 400 malformed id, 401 unauthenticated, 404 missing or not visible. Staff also see the triage audit block. |
 
-The route list is taken from the current Day 74 OpenAPI snapshot. The inventory covers all 24 HTTP operations. Role and policy checks are more specific than a simple role label: order visibility depends on ownership/assignment, dish updates use DishPolicy, and restaurant image/menu writes are restricted to the restaurant associated with the caller.
+The route list is taken from the current Day 74 OpenAPI snapshot. The inventory covers all 27 HTTP operations, including the three support-message routes. Role and policy checks are more specific than a simple role label: order visibility depends on ownership/assignment, dish updates use DishPolicy, and restaurant image/menu writes are restricted to the restaurant associated with the caller.
 
 ### 3.2 Request and response conventions
 
@@ -377,7 +377,7 @@ All Day 72 and Day 73 implementation divergences identified during the capstone 
 
 ### Day 74 — documentation and observability closure
 
-- Swagger/OpenAPI already described all 24 HTTP operations with request/response models, examples and endpoint failure responses. Day 74 adds first-class `auth` and `health` tag descriptions and removes duplicate Bearer declarations.
+- The first Day 72–73 snapshot contained 24 operations and omitted the three existing support-message routes. Day 74 adds those routes, their DTO/response schemas and a first-class `support` tag, alongside `auth` and `health` tags; duplicate Bearer declarations are removed.
 - `openapi.json` remains the generated contract and must be regenerated with `npm run export:openapi`; the Day 74 CI check compares the generated result with the committed snapshot.
 - The order-created log no longer serializes the complete order object. The safe request ID is carried into the confirmation queue payload, then emitted by worker start, delivery and job completion/failure logs.
 - Redaction covers authorization/cookie headers, passwords, email addresses, access/refresh tokens and phone fields. The live correlation script checks for common credential/contact leaks.
@@ -412,7 +412,7 @@ Day 74 changes are verified separately by the Day 74 workflow run linked from th
 - [x] Conceptual data model, relationships and ER diagram.
 - [x] Domain invariants with enforcement locations.
 - [x] Six-state order transition model and legal transitions.
-- [x] Complete Day 72–73 OpenAPI endpoint inventory (24 operations).
+- [x] Complete Day 72–74 OpenAPI endpoint inventory (27 operations, including support).
 - [x] Request/response conventions, authentication, authorization and status-code policy.
 - [x] Four-layer architecture and actual Nest module graph.
 - [x] Cross-cutting concerns and ownership.
