@@ -6,7 +6,7 @@
 - [ ] Local Redis is reachable; no Docker prerequisite is assumed.
 - [ ] `npm ci` and `npm run build` pass from the Day 73 folder.
 - [ ] `npm run export:openapi` produces no diff against committed `openapi.json`.
-- [ ] All 27 HTTP operations are represented with route tags, request/response schemas, examples and documented refusal cases.
+- [x] All 27 HTTP operations are represented with route tags, request/response schemas, examples and documented refusal cases.
 - [ ] `/docs` can be used with the Bearer Authorize control.
 
 ## Logs and privacy
@@ -17,9 +17,9 @@
 
 ## Documents
 
-- [ ] DESIGN.md has no unresolved Section 7 rows.
-- [ ] GAPS.md contains the accepted limitations and deliberately refused scope.
-- [ ] SECURITY.md retains the dated security history.
+- [x] DESIGN.md has no unresolved Section 7 rows.
+- [x] GAPS.md contains the accepted limitations and deliberately refused scope.
+- [x] SECURITY.md retains the dated security history.
 - [ ] README.md was checked from the perspective of a stranger.
 - [ ] The README silent test was performed by an observer; record the result below.
 
