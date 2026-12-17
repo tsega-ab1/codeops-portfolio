@@ -70,7 +70,7 @@ if (committedCanonical !== generatedCanonical) {
     }
     if (a !== b) differences.push({ path, committed: a, generated: b });
   }
-  compare(committed, generated);
+  compare(canonical(committed), canonical(generated));
   console.error("First semantic differences:");
   for (const difference of differences) {
     console.error(JSON.stringify(difference));
