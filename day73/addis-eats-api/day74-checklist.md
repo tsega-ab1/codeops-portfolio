@@ -35,14 +35,24 @@ README corrections made: ___________________________________________________
 - [ ] Fallback repository walkthrough is ready.
 - [ ] Six assessment answers have been said aloud.
 
-## Automated checks verified in CI
+## Automated checks verified in CI — Day 74 run #69
 
-- [ ] Nest build
-- [ ] Jest unit suite
-- [ ] OpenAPI export diff
-- [ ] Postman collection structure checker
-- [ ] 46-call authorization matrix
-- [ ] Live dish room isolation check
-- [ ] Order-to-worker correlation log check
-- [ ] Thirteen security attacks and additional security checks
-- [ ] Newman collection: 62 requests / 66 assertions
+- [x] Nest build and shell/Node script syntax
+- [x] Jest unit suite — 26 suites / 292 tests
+- [x] Generated OpenAPI matches committed 27-operation contract
+- [x] Postman collection structure checker
+- [x] 46-call authorization matrix — zero failures
+- [x] Live dish room isolation check
+- [x] Order-to-worker correlation log check — one requestId throughout, no token/email/phone leakage
+- [x] Thirteen security attacks and additional security checks
+- [x] Newman collection — 62 requests / 66 assertions / zero failures
+
+CI evidence: [Day 74 GitHub Actions run #69](https://github.com/tsega-ab1/codeops-portfolio/actions/runs/50049122097)
+
+## Manual checks — do not tick until performed
+
+- [ ] A classmate/observer follows README.md in silence and reaches the green suite.
+- [ ] First eight-step rehearsal is timed.
+- [ ] Second eight-step rehearsal is timed; target under 10 minutes.
+- [ ] Six assessment answers have been said aloud.
+- [ ] The exact demo commands needed for the presentation have been run on the presentation laptop.
