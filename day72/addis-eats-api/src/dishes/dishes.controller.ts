@@ -10,6 +10,7 @@ import { envInt } from "../config/security.config.js";
 import { Public } from "../common/decorators/public.decorator.js";
 import type { AuthenticatedUser } from "../common/auth/auth.types.js";
 import { CurrentUser } from "../common/decorators/current-user.decorator.js";
+import { CurrentDish } from "../common/decorators/current-dish.decorator.js";
 import { MenuPolicy } from "../common/policies/menu.policy.js";
 import { Roles } from "../common/decorators/roles.decorator.js";
 import {
@@ -20,6 +21,7 @@ import {
   Param,
   ParseIntPipe,
   Post,
+  Patch,
   Query,
   UploadedFile,
   UseGuards,
@@ -31,6 +33,7 @@ import type { Page } from "../common/page.js";
 import { ApiErrors } from "../common/swagger/api-errors.decorator.js";
 import { ApiPaginatedResponse } from "../common/swagger/api-paginated-response.decorator.js";
 import { CreateDishDto } from "./dto/create-dish.dto.js";
+import { UpdateDishDto } from "./dto/update-dish.dto.js";
 import { DishResponse } from "./dto/dish.response.js";
 import { FindDishesQuery } from "./dto/find-dishes.query.js";
 import type { Dish } from "./dish.types.js";
@@ -64,6 +67,29 @@ export class DishesController {
   @ApiErrors({ 400: "The id is not a whole number.", 404: "No dish has that id." })
   findOne(@Param("id", ParseIntPipe) id: number): Dish {
     return this.dishes.findOne(id);
+  }
+
+  @Patch(":id")
+  @Roles("restaurant", "staff")
+  @UseGuards(DishManageGuard) // resource-level check: this restaurant owns the dish
+  @ApiBearerAuth("bearer")
+  @ApiOperation({
+    summary: "Update a dish on its existing restaurant menu",
+    description: "PATCH applies only the supplied fields. A dish cannot be moved to another restaurant; restaurantId is not an updateable field.",
+  })
+  @ApiOkResponse({ type: DishResponse })
+  @ApiErrors({
+    400: "The id is malformed, the patch is empty, or a supplied field is invalid/undeclared.",
+    401: "Missing, invalid or expired access token.",
+    403: "The caller is neither staff nor the restaurant that owns this dish.",
+    404: "No dish has that id.",
+  })
+  update(
+    @Param("id", ParseIntPipe) _id: number,
+    @Body() dto: UpdateDishDto,
+    @CurrentDish() dish: Dish,
+  ): Dish {
+    return this.dishes.update(dish, dto);
   }
 
   @Post() // 201 + a Location header pointing at the new dish
