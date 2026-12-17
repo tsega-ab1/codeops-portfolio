@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "day-73/**"
+      - "day-74/**"
     paths:
       - "day73/addis-eats-api/**"
       - ".github/workflows/day73-backend-ci.yml"
@@ -93,7 +94,6 @@ jobs:
           THROTTLE_REGISTER_LIMIT=10000
           EOF
 
-
       - name: Export OpenAPI and verify the committed contract
         run: |
           npm run export:openapi
@@ -102,14 +102,14 @@ jobs:
       - name: Start the API
         run: |
           node dist/main.js > /tmp/addis-eats-day74.log 2>&1 &
-          echo $! > /tmp/addis-eats-day73.pid
+          echo $! > /tmp/addis-eats-day74.pid
           for attempt in $(seq 1 60); do
             if curl --fail --silent http://127.0.0.1:3000/api/v1/health > /dev/null; then
               echo "API is healthy"
               exit 0
             fi
             if ! kill -0 "$(cat /tmp/addis-eats-day73.pid)" 2>/dev/null; then
-              cat /tmp/addis-eats-day73.log
+              cat /tmp/addis-eats-day74.log
               exit 1
             fi
             sleep 1
@@ -141,7 +141,6 @@ jobs:
         run: npm run test:api
         env:
           TEST_PASSWORD: Backend-Capstone-CI-Password-73
-
 
       - name: Trace an order request through the confirmation worker
         run: node scripts/log-correlation-demo.mjs
