@@ -2054,7 +2054,8 @@
                   "type": "string"
                 }
               ]
-            }
+            },
+            "description": "Expected: 200. Staff updates the current menu price; the updated response must use whole santim."
           },
           "response": [],
           "event": [
@@ -2099,7 +2100,8 @@
                   "type": "string"
                 }
               ]
-            }
+            },
+            "description": "Expected: 200. A price change to the catalogue must not alter a previously created order's name, item price or total."
           },
           "response": [],
           "event": [
@@ -2148,7 +2150,8 @@
                   "type": "string"
                 }
               ]
-            }
+            },
+            "description": "[expected refusal] A customer is authenticated but is not allowed to manage any restaurant menu."
           },
           "response": [],
           "event": [
@@ -2198,7 +2201,8 @@
                   "type": "string"
                 }
               ]
-            }
+            },
+            "description": "[expected refusal] restaurantId is immutable; unknown body fields are rejected."
           },
           "response": [],
           "event": [
@@ -2247,7 +2251,8 @@
                   "type": "string"
                 }
               ]
-            }
+            },
+            "description": "[expected refusal] An empty PATCH has no update fields and must return 400."
           },
           "response": [],
           "event": [
@@ -2261,6 +2266,148 @@
                   "  const body = pm.response.json();",
                   "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
                   "  pm.expect(body.statusCode).to.eql(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 Day 72 — Auth logout",
+      "item": [
+        {
+          "name": "Log out Almaz",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/auth/logout",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Expected: 204. Revoke the current refresh token; this access token remains valid until expiry."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"logout succeeds with an empty 204 response\", () => pm.response.to.have.status(204));",
+                  "pm.expect(pm.response.text()).to.eql(\"\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh token after logout is rejected [expected refusal]",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/refresh",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "[expected refusal] The refresh token that was current before logout must now return 401.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"logout revokes refresh immediately\", () => {",
+                  "  pm.response.to.have.status(401);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Access token remains valid until expiry after logout",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/auth/me",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Expected: 200. Logout revokes refresh, not an already-issued access token."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"existing access token remains valid until its expiry\", () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().email).to.eql(pm.environment.get(\"customerEmail\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout without credentials is refused [expected refusal]",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/auth/logout",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "[expected refusal] The logout route is protected by the global JWT guard."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"logout requires authentication\", () => {",
+                  "  pm.response.to.have.status(401);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(401);",
                   "});"
                 ]
               }

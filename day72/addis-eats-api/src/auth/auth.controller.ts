@@ -3,6 +3,7 @@ import {
   ApiBearerAuth,
   ApiCreatedResponse,
   ApiOkResponse,
+  ApiNoContentResponse,
   ApiOperation,
   ApiTags,
 } from "@nestjs/swagger";
@@ -77,6 +78,20 @@ export class AuthController {
   })
   refresh(@Body() dto: RefreshDto): Promise<TokenPair> {
     return this.auth.refresh(dto.refreshToken);
+  }
+
+  @Post("logout")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBearerAuth("bearer")
+  @ApiOperation({
+    summary: "Log out the current user",
+    description:
+      "Revokes the user's current refresh token immediately. Access tokens are stateless and remain valid until they expire (normally within 15 minutes). The application stores one refresh-token hash per user, so logging out revokes refresh on all devices.",
+  })
+  @ApiNoContentResponse({ description: "The current refresh token is revoked. The response body is empty." })
+  @ApiErrors({ 401: "Missing, invalid or expired access token." })
+  logout(@CurrentUser() user: AuthenticatedUser): Promise<void> {
+    return this.auth.logout(user.id);
   }
 
   @Get("me")
