@@ -1979,8 +1979,7 @@
             "required": true,
             "in": "path",
             "schema": {
-              "type": "number",
-              "example": 1
+              "type": "number"
             }
           },
           {
