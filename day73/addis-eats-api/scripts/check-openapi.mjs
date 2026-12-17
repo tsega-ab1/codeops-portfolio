@@ -16,11 +16,19 @@ async function readJson(path) {
   }
 }
 
-function canonical(value) {
-  if (Array.isArray(value)) return value.map(canonical);
+function canonical(value, propertyName = "") {
+  if (Array.isArray(value)) {
+    const normalized = value.map((item) => canonical(item));
+    // OpenAPI parameter order and required-field order are not semantically meaningful.
+    if (propertyName === "parameters") {
+      return normalized.sort((a, b) => `${a.in ?? ""}:${a.name ?? ""}`.localeCompare(`${b.in ?? ""}:${b.name ?? ""}`));
+    }
+    if (propertyName === "required") return normalized.sort();
+    return normalized;
+  }
   if (value !== null && typeof value === "object") {
     return Object.fromEntries(
-      Object.keys(value).sort().map((key) => [key, canonical(value[key])]),
+      Object.keys(value).sort().map((key) => [key, canonical(value[key], key)]),
     );
   }
   return value;
