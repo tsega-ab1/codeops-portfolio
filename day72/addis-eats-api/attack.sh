@@ -19,7 +19,7 @@ start() { # port, then VAR=value pairs
   env PORT="$port" "$@" node dist/main.js > "/tmp/attack-$port.log" 2>&1 &
   PIDS+=($!)
 }
-start 3057
+start 3057 THROTTLE_STRICT_LIMIT=5
 start 3058 THROTTLE_STRICT_LIMIT=10000 THROTTLE_REGISTER_LIMIT=10000
 start 3059 NODE_ENV=production MAIL_DRIVER=console AI_DRIVER=fake
 
