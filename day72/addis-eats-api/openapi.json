@@ -2002,6 +2002,37 @@
           "dishes"
         ]
       }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Log out the current user",
+        "description": "Revokes the user's current refresh token immediately. Access tokens are stateless and remain valid until expiry (normally within 15 minutes). One refresh-token hash is stored per user, so logging out revokes refresh on all devices.",
+        "operationId": "AuthController_logout_v1",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "The current refresh token is revoked. The response body is empty."
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
     }
   },
   "info": {

@@ -75,6 +75,15 @@ export class AuthService implements OnModuleInit {
     return this.issueTokens(user);
   }
 
+  /**
+   * There is one current refresh-token hash per user. Clearing it revokes refresh
+   * on every device; already-issued access tokens remain valid until expiry.
+   */
+  async logout(userId: number): Promise<void> {
+    await this.users.setRefreshHash(userId, null);
+    this.logger.info({ userId }, "user logged out");
+  }
+
   private async issueTokens(user: User): Promise<TokenPair> {
     const accessSeconds = toSeconds(this.config.get<string>("JWT_ACCESS_EXPIRES_IN") || "15m");
     const refreshSeconds = toSeconds(this.config.get<string>("JWT_REFRESH_EXPIRES_IN") || "7d");
