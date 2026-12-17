@@ -1,8 +1,10 @@
+import { BadRequestException } from "@nestjs/common";
 import { ImageService } from "../common/images/image.service.js";
 import { matchesText, paginate, sortRows } from "../common/page.js";
 import type { Page } from "../common/page.js";
 import { RestaurantNotFoundError } from "../restaurants/restaurant.errors.js";
 import type { CreateDishDto } from "./dto/create-dish.dto.js";
+import type { UpdateDishDto } from "./dto/update-dish.dto.js";
 import type { DishPageQuery, FindDishesQuery } from "./dto/find-dishes.query.js";
 import { DishNotFoundError } from "./dish.errors.js";
 import type { Dish } from "./dish.types.js";
@@ -62,6 +64,17 @@ export class DishesService {
     const id = Math.max(0, ...this.repo.all().map((d) => d.id)) + 1;
     // every field by NAME: a spread would let any extra property in the body become part of the record
     return this.repo.save({ id, name: dto.name, priceSantim: dto.priceSantim, restaurantId: dto.restaurantId });
+  }
+
+  update(dish: Dish, dto: UpdateDishDto): Dish {
+    if (dto.name === undefined && dto.priceSantim === undefined) {
+      throw new BadRequestException("At least one dish field must be supplied");
+    }
+    return this.repo.save({
+      ...dish,
+      ...(dto.name !== undefined ? { name: dto.name } : {}),
+      ...(dto.priceSantim !== undefined ? { priceSantim: dto.priceSantim } : {}),
+    });
   }
 
   async setImage(id: number, file: Express.Multer.File): Promise<Dish> {

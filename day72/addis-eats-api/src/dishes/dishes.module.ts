@@ -1,6 +1,8 @@
 import { Module } from "@nestjs/common";
 import { ImageService } from "../common/images/image.service.js";
 import { MenuPolicy } from "../common/policies/menu.policy.js";
+import { DishPolicy } from "../common/policies/dish.policy.js";
+import { DishManageGuard } from "../common/guards/dish-manage.guard.js";
 import { RestaurantsModule } from "../restaurants/restaurants.module.js";
 import { RestaurantsService } from "../restaurants/restaurants.service.js";
 import { DishesController } from "./dishes.controller.js";
@@ -21,6 +23,8 @@ import { RestaurantDishesController } from "./restaurant-dishes.controller.js";
       inject: [DISH_REPOSITORY, RestaurantsService, ImageService],
     },
     MenuPolicy,
+    DishPolicy,
+    DishManageGuard,
   ],
   exports: [DishesService], // lent to the orders module
 })
