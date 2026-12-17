@@ -13,13 +13,21 @@ The following Day 72–73 implementation items are complete and verified in Day 
 - CI run #10 passed build, 26 Jest suites / 290 tests, Postman structural checks, the authorization matrix, security attacks, the live two-client socket test and full Newman: 62 requests, 66 assertions, zero failures.
 
 
-### Day 74 verification status
+### Day 74 verification status — automated checks complete
 
-- Swagger catalogue changes and request-ID propagation into order-confirmation jobs are committed on the Day 74 branch.
-- The new correlation trace script, new unit assertions, generated OpenAPI diff and Day 74 workflow have not yet been verified by a completed Day 74 CI run at the time of this handover.
-- The external silent README test and two timed human rehearsals require another person and a stopwatch; they must not be marked complete until performed.
+GitHub Actions [Day 74 run #69](https://github.com/tsega-ab1/codeops-portfolio/actions/runs/50049122097) passed on the merged PR #15 revision:
 
-These are assessment checks, not new product scope. Update this subsection only after the Day 74 workflow and human rehearsal evidence exist.
+- Nest build and syntax checks passed.
+- Jest: 26 suites / 292 tests passed.
+- Postman collection structure check passed.
+- Generated OpenAPI matched the committed 27-operation contract.
+- Live request-to-worker trace passed: the same requestId appeared from HTTP request through queue, email delivery and job completion; no token, email or phone was found in the application log.
+- Authorization matrix: 46 calls, zero failures.
+- Restaurant-only Socket.IO dish update check passed.
+- Security attacks 1–13 and additional checks passed.
+- Newman: 62 requests / 66 assertions / zero failures.
+
+The silent README test by another person and the two timed human rehearsals remain manual tasks. They are deliberately not marked complete because CI cannot perform them. Record the observer and both rehearsal times in `day74-checklist.md`.
 
 ## Remaining accepted gaps — with rationale
 
