@@ -1,4 +1,5 @@
 import { IsIn, IsOptional } from "class-validator";
+import { ApiPropertyOptional } from "@nestjs/swagger";
 import { AREAS } from "../../common/area.js";
 import type { Area } from "../../common/area.js";
 import { PageQuery } from "../../common/page-query.js";
@@ -23,12 +24,14 @@ export type OrderField = (typeof ORDER_FIELDS)[number];
 // ?status=PENDING,PREPARING&area=Bole&sort=area,-totalSantim&fields=id,status&limit=5
 export class FindOrdersQuery extends PageQuery {
   /** Only these statuses, several allowed: `PENDING,PREPARING`. */
+  @ApiPropertyOptional({ enum: ORDER_STATUSES, example: "PENDING" })
   @IsOptional()
   @CsvList()
   @IsIn(ORDER_STATUSES, { each: true })
   status?: OrderStatus[];
 
   /** Only these delivery areas, several allowed: `Bole,Piassa`. */
+  @ApiPropertyOptional({ enum: AREAS, example: "Bole" })
   @IsOptional()
   @CsvList()
   @IsIn(AREAS, { each: true })
@@ -39,6 +42,7 @@ export class FindOrdersQuery extends PageQuery {
   sort: string = "id";
 
   /** Keep only these keys of each order, to shrink the response: `id,status,totalSantim`. */
+  @ApiPropertyOptional({ enum: ORDER_FIELDS, example: "id" })
   @IsOptional()
   @CsvList()
   @IsIn(ORDER_FIELDS, { each: true })
