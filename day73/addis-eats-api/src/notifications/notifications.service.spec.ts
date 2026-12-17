@@ -165,6 +165,19 @@ describe("NotificationsService: the order confirmation", () => {
       await settle();
       expect(calls.error.length).toBeGreaterThan(0);
     });
+    it("carries the request id into the order confirmation job without copying the order", async () => {
+      const queue = { add: jest.fn(async () => undefined) };
+      const { service } = setup("Yod Abyssinia", queue);
+      service.orderPlaced(order(), "day74-order-trace");
+      await settle();
+
+      expect(queue.add).toHaveBeenCalledWith(
+        "order-confirmed",
+        { orderId: 4821, requestId: "day74-order-trace" },
+        { jobId: "order-confirmed-4821" },
+      );
+    });
+
     it("survives even a broken order (no restaurant to find) without throwing", async () => {
       const { service } = setup();
       (service as unknown as { restaurants: { findOne: () => never } }).restaurants = { findOne: () => { throw new Error("no such restaurant"); } };
