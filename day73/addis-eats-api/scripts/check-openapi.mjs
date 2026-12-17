@@ -32,6 +32,42 @@ const committedCanonical = JSON.stringify(canonical(committed));
 const generatedCanonical = JSON.stringify(canonical(generated));
 
 if (committedCanonical !== generatedCanonical) {
+  const differences = [];
+  function compare(a, b, path = "$") {
+    if (differences.length >= 80) return;
+    if (Array.isArray(a) || Array.isArray(b)) {
+      if (!Array.isArray(a) || !Array.isArray(b)) {
+        differences.push({ path, committed: a, generated: b });
+        return;
+      }
+      if (a.length !== b.length) differences.push({ path: path + ".length", committed: a.length, generated: b.length });
+      for (let i = 0; i < Math.min(a.length, b.length); i++) compare(a[i], b[i], `${path}[${i}]`);
+      return;
+    }
+    const objectA = a !== null && typeof a === "object";
+    const objectB = b !== null && typeof b === "object";
+    if (objectA || objectB) {
+      if (!objectA || !objectB) {
+        differences.push({ path, committed: a, generated: b });
+        return;
+      }
+      const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].sort();
+      for (const key of keys) {
+        if (!(key in a) || !(key in b)) {
+          differences.push({ path: `${path}.${key}`, committed: key in a ? a[key] : "<missing>", generated: key in b ? b[key] : "<missing>" });
+        } else compare(a[key], b[key], `${path}.${key}`);
+        if (differences.length >= 80) return;
+      }
+      return;
+    }
+    if (a !== b) differences.push({ path, committed: a, generated: b });
+  }
+  compare(committed, generated);
+  console.error("First semantic differences:");
+  for (const difference of differences) {
+    console.error(JSON.stringify(difference));
+  }
+
   const methods = new Set(["get", "post", "put", "patch", "delete"]);
   const operations = (spec) => Object.entries(spec.paths ?? {}).flatMap(([path, value]) =>
     Object.keys(value).filter((method) => methods.has(method)).map((method) => `${method.toUpperCase()} ${path}`),
