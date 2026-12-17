@@ -81,7 +81,7 @@ export class OrdersController {
     description:
       "Send the lines, not a total: the server prices the order from the menu, and records you as its owner. " +
       "The checks run in a fixed order: the restaurant exists (404), it is open (409), every dish is on its menu (422), " +
-      "then the order is priced and saved.",
+      "then the order is priced and saved. Only customer and staff roles may place orders.",
   })
   @ApiCreatedResponse({
     type: OrderResponse,
