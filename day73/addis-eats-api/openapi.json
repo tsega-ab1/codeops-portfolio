@@ -651,9 +651,6 @@
         "security": [
           {
             "bearer": []
-          },
-          {
-            "bearer": []
           }
         ],
         "summary": "Cancel (delete) an order (staff, or its owner while it is PENDING)",
@@ -749,9 +746,6 @@
           }
         },
         "security": [
-          {
-            "bearer": []
-          },
           {
             "bearer": []
           }
@@ -2067,6 +2061,14 @@
     {
       "name": "delivery-fees",
       "description": "What delivery costs in each area"
+    },
+    {
+      "name": "auth",
+      "description": "Registration, sign-in, token rotation and logout"
+    },
+    {
+      "name": "health",
+      "description": "Unauthenticated platform health check"
     }
   ],
   "servers": [],
