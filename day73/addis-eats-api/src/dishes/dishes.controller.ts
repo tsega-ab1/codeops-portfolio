@@ -77,7 +77,7 @@ export class DishesController {
     summary: "Update a dish on its existing restaurant menu",
     description: "PATCH applies only the supplied fields. A dish cannot be moved to another restaurant; restaurantId is not an updateable field.",
   })
-  @ApiOkResponse({ type: DishResponse })
+  @ApiOkResponse({ type: DishResponse, description: "The dish after the supplied fields have been updated." })
   @ApiErrors({
     400: "The id is malformed, the patch is empty, or a supplied field is invalid/undeclared.",
     401: "Missing, invalid or expired access token.",
