@@ -1,34 +1,45 @@
-# Day 72 — Addis Eats API Capstone
+# Day 73 — Addis Eats Backend Capstone
 
-NestJS backend for the Module 4 capstone. This folder is the Day 72 working snapshot; earlier day folders remain unchanged. Setup: `npm ci`, copy `.env.example` to `.env`, set different `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` values (32+ characters each) and `SEED_PASSWORD` (10+ characters), start local Redis, then run `npm run start:dev`. Development data is created during application startup.
+NestJS backend for the Module 4 capstone. This folder is the cumulative Day 72–73 implementation snapshot; earlier day folders remain unchanged. Setup: npm ci, copy .env.example to .env, set distinct JWT_ACCESS_SECRET and JWT_REFRESH_SECRET values (32+ characters each), set SEED_PASSWORD (10+ characters), start local Redis, then run npm run start:dev. Development data is created during application startup.
 
-Base URL: `http://localhost:3000/api/v1`
+Base URL: http://127.0.0.1:3000/api/v1
 
-## Day 72 build record
+## Day 73 build record
 
-- Added `PATCH /api/v1/dishes/:id` with partial updates, immutable restaurant ownership, `DishPolicy` and a resource guard.
-- Added `POST /api/v1/auth/logout` (204). It clears the single stored refresh-token hash for the user; access tokens remain valid until expiry.
-- Extracted the order status transitions into `src/orders/order.transitions.ts` and added table-driven coverage for all 25 status pairs. Five status-to-status moves are legal; the sixth arrow in the state diagram is order creation into PENDING.
-- The nested restaurant menu route, order-time price snapshots, `Page<T>` collection shape and santim fields were already present in the Day 70 implementation. Day 72 adds regression assertions for those contracts.
+- POST /orders is now customer/staff only. Courier and restaurant accounts receive 403; unauthenticated callers receive 401.
+- The route/role authorization matrix is executable at scripts/authz-matrix.sh. It checks 45 role-by-route cells plus one explicit cross-restaurant dish check.
+- The Day 63 security runner now covers thirteen attacks: the ten original cases plus cross-tenant dish update, PATCH mass assignment and enumeration of 200 restaurant-menu parent IDs.
+- Dish PATCH emits dish.updated, delivered only to the owning restaurant:{id} Socket.IO room.
+- Order status changes carry the previous and next status. The gateway publishes to authorized order rooms; a separate notification listener enqueues an idempotent BullMQ status-email job. The request handler does not await email delivery.
+- Logout and image replacement emit no unnecessary live event or notification. Dish price changes are restaurant-only; customers do not receive menu-change broadcasts.
 
-Read [`DESIGN.md`](DESIGN.md) for the architecture, endpoints, state machine and Day 72 closure record. Read [`day72-checklist.md`](day72-checklist.md) for the submission checklist. The API rules are in [`docs/api-standard.md`](docs/api-standard.md), the historical route audit is in [`AUDIT.md`](AUDIT.md), and remaining gaps are in [`GAPS.md`](GAPS.md).
+Read DESIGN.md for the architecture and endpoint inventory, day73-checklist.md for the acceptance record, day73-demo-steps.md for the demonstration sequence, GAPS.md for accepted limitations, and SECURITY.md for the dated security history.
 
-## Verification status
+## Day 73 verification — CI run #6
 
-CI run [#7](https://github.com/tsega-ab1/codeops-portfolio/actions/runs/50019184979) passed dependency installation, `npm run build`, all 24 Jest suites (278 tests), and the official `npm run test:api:check` against the 56-request collection (29 expected refusals; every test/pre-request script parses). The full Newman API run is still unverified and requires a configured local API/Redis environment:
+GitHub Actions run #6 passed:
 
-```bash
-npm ci
-npm run build
-npm test -- --runInBand
-npm run test:api:check
-export TEST_PASSWORD="$(node -e 'require("dotenv").config(); process.stdout.write(process.env.SEED_PASSWORD || "")')"
-npm run test:api
-```
+- npm ci, npm run build, and shell/Node script syntax validation.
+- 26 Jest suites and 290 tests.
+- npm run test:api:check: 62 requests, 32 expected refusals, all scripts parse.
+- Authorization matrix: 46 calls, zero failures.
+- Security re-run: attacks 1–13 and additional security checks passed.
+- Live Socket.IO room demonstration: Yod's restaurant socket received the dish update; a separate staff socket did not; the original price was restored.
+- Full Newman collection: 62 requests, 66 assertions, zero failures.
 
-The complete Newman run is local-only: it changes/cancels records, submits support messages and consumes the login throttle bucket. Do not mark it green until the command completes successfully. See the clean setup and environment requirements below.
+## Local verification
 
-The Day 63 attack list remains available with `bash attack.sh`. Other historical regression scripts are documented in their original sections.
+A local Redis server is required. Docker is not required when redis-server is installed. Start Redis with redis-server in one terminal; start the API in another terminal with npm run start:dev after configuring .env.
+
+Use the same loopback host for the matrix and Postman requests so per-address rate-limit accounting is consistent. Set TEST_PASSWORD to the same value as SEED_PASSWORD and BASE_URL to http://127.0.0.1:3000/api/v1, then run:
+
+- bash scripts/authz-matrix.sh
+- node scripts/dish-room-demo.mjs
+- bash attack.sh --write
+
+For Newman, install newman and newman-reporter-htmlextra, copy postman/local.postman_environment.example.json to postman/local.postman_environment.json, set baseUrl to http://127.0.0.1:3000/api/v1, then run npm run test:api:check and npm run test:api.
+
+The API must remain running with Redis available. The collection creates/cancels records, submits support messages and consumes rate-limit buckets; run it against your local development API only, never shared staging or production.
 
 ## Decisions
 

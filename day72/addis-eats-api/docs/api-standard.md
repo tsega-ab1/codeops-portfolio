@@ -214,3 +214,29 @@ One page. The API follows it. When the two disagree, one of them is wrong and ge
 - Clears the user's current refresh-token hash. Any copy of that refresh token can no longer be used.
 - The application currently stores one refresh-token hash per user. Logging out therefore revokes refresh on all devices, not only the device that made the request.
 - Access tokens are stateless and remain valid until their expiry (normally within 15 minutes). The client must discard both tokens locally.
+
+
+## 16. Day 73 — Route authorization and event consumers
+
+### Order creation authorization
+
+- POST /orders requires a bearer token and the customer or staff role.
+- A courier or restaurant role is refused with 403. An unauthenticated caller is refused with 401.
+- The customer owner is always taken from the authenticated token; the request body cannot choose customerId.
+
+### Dish update authorization
+
+- PATCH /dishes/:id is restricted to staff or the restaurant-role user whose token restaurantId matches the dish.
+- DishManageGuard loads the dish once, and DishPolicy evaluates the resource ownership rule. A different restaurant receives 403 because the public dish is visible but not theirs to manage.
+- UpdateDishDto exposes only name and priceSantim; restaurantId and any other undeclared field receive 400 from strict validation.
+
+### Domain events, realtime and jobs
+
+- OrdersService emits order.status.changed with the order and the previous status. It imports neither Socket.IO nor BullMQ.
+- OrdersGateway publishes a minimal order.status payload to the authorized order audience.
+- OrderStatusNotificationListener listens separately and asks NotificationsService to enqueue order-status-changed with only orderId, from and to. The worker loads the current order and sends the customer email with an idempotency key. A send failure throws so BullMQ can retry.
+- A status queue-add failure is logged without failing the HTTP status change; the status notification can be lost during a Redis outage. It is a documented reliability gap, not a transactional guarantee.
+- DishesService emits dish.updated with the dish id, owning restaurant id and current price in santim. The gateway sends a small dish.updated payload to restaurant:{restaurantId} only. It does not send to customer or global rooms.
+- Logout and image replacement emit no live event or job. Customer menu rooms are not added; menu changes are delivered to the restaurant that owns the menu.
+
+The executable route matrix is scripts/authz-matrix.sh; Day 73's security runner includes attacks 11–13 in attack.mjs.

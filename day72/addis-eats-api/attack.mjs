@@ -172,13 +172,13 @@ if (!almaz || !staff || !yod) { console.error("Could not log in on the relaxed s
 
 {
   const r = await call(B, "POST", "/restaurants", { token: almaz, body: { name: "Almaz Cafe", area: "Bole" } });
-  add("x7", "API5", "A customer adds a restaurant (POST /restaurants)", "403: staff only", r.status === 403, `${r.status}: ${JSON.stringify(r.json?.message)}`,
+  add("x7", "API5", "A customer adds a restaurant (POST /restaurants)", "403: not staff and not the owning restaurant", r.status === 403, `${r.status}: ${JSON.stringify(r.json?.message)}`,
     "201 for ANY logged-in user: found by the Day 63 route audit", "@Roles(\"staff\") on POST /restaurants.");
 }
 {
   const r = await call(B, "POST", "/dishes", { token: almaz, body: { name: "Free Dish", priceSantim: 100, restaurantId: 1 } });
   add("x8", "API5", "A customer adds a dish to a menu (POST /dishes)", "403: staff only", r.status === 403, `${r.status}: ${JSON.stringify(r.json?.message)}`,
-    "201 for ANY logged-in user: found by the Day 63 route audit", "@Roles(\"staff\") on POST /dishes until the DishPolicy homework lets a restaurant manage its own menu.");
+    "201 for ANY logged-in user: found by the Day 63 route audit", "@Roles(\"staff\", \"restaurant\") plus MenuPolicy restricts restaurant accounts to their own menu.");
 }
 
 

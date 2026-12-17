@@ -49,10 +49,12 @@ Checked against the decorators in the code, not from memory, and against `openap
 | GET /static/* | anyone | public, on purpose (menu images); UUID names, cached for a year | none |
 | GET /orders | any login | token, and the **service filters** the list by OrderPolicy | default |
 | GET /restaurants/:id/orders | any login | token, and the **service filters** the list by OrderPolicy | default |
-| POST /orders | any login | token; the owner is taken from the token, never from the body | default |
+| POST /orders | customer or staff | @Roles("customer", "staff"); the owner is taken from the token, never from the body | default |
 | GET /orders/:id | the customer, the assigned courier, staff | **policy** `read` (404 for everyone else) | default |
 | DELETE /orders/:id | staff; the owner while PENDING | **policy** `cancel` (403 once it cannot be cancelled) | default |
 | PATCH /orders/:id/status | staff; the assigned courier | **role** courier or staff, then **policy** `updateStatus` | default |
+| PATCH /dishes/:id | staff; restaurant user for its own dish | **role** restaurant or staff, then **DishPolicy** / DishManageGuard | default |
+| POST /auth/logout | any authenticated user | global JWT guard; clears the current refresh-token hash | default |
 | GET /debug/* | staff, development only | role only; the module is not mounted in production | default |
 
 "Public" on the catalogue routes is on purpose: a menu is meant to be read by anyone. Public data is what a competitor would scrape,
@@ -61,8 +63,9 @@ so those routes are protected by rate limiting (Day 63), not by a login.
 ## What the audit found (and fixed on Day 63)
 1. **POST /restaurants and POST /dishes needed only some login.** Any customer could add a restaurant or put a dish on a menu. They are now `@Roles("staff")`.
    The restaurant role should be able to add dishes to its *own* menu: that needs a `DishPolicy` and the user's `restaurantId`, which the token does not carry yet (homework).
-2. **The OpenAPI spec did not mark GET /orders, POST /orders or GET /orders/:id as needing a token.** The routes were protected, but Swagger's Authorize button
-   would not have sent the token for them. `@ApiBearerAuth` is now on the whole orders controller.
+2. **The OpenAPI spec did not mark GET /orders, POST /orders or GET /orders/:id as needing a token.** The routes were protected, but Swagger's Authorize button would not have sent the token for them. `@ApiBearerAuth` is now on the whole orders controller.
+3. **Day 73 rechecked POST /orders:** any-login access was too broad. The route now uses @Roles("customer", "staff"); the 46-call matrix confirms courier and restaurant roles receive 403 while customers and staff may create orders.
+4. **Day 73 added a resource-level dish-update gate:** PATCH /dishes/:id uses @Roles("restaurant", "staff") plus DishPolicy and DishManageGuard. A restaurant account can update only a dish on its own menu.
 
 ## Still open, on purpose
-- The restaurant role has no order rights yet: it sees no orders and cannot change one. The rules table does not say what it should be able to do, which is a product question.
+- The restaurant role has no customer-order rights: it cannot create customer orders or read customer order history. Kitchen status notifications are a separate workflow.

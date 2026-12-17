@@ -1,13 +1,13 @@
-# Day 72 — Addis Eats Backend Capstone Design
+# Day 73 — Addis Eats Backend Capstone Design
 
 **Module:** 4 — NestJS backend capstone  
 **Design baseline:** Day 70 integration handover  
-**Implementation update:** Day 72 Build I  
+**Implementation update:** Day 73 Build II  
 **Application:** Addis Eats API  
-**Status:** Design and implementation handover for Days 73–74 verification  
+**Status:** Implementation and verification handover for Day 74 polish and Day 75 review  
 **Scope:** Backend only. No frontend is part of this submission.
 
-> This document carries the Day 71 design forward and records the Day 72 Build I changes. It distinguishes behavior present in the Day 70 baseline from features added today; it does not claim that in-memory stores are persistent or that the build, Jest suite or full Newman run has passed.
+> This document carries the Day 71 design and Day 72 implementation forward through Day 73. It distinguishes verified behavior from accepted gaps; it does not claim that in-memory stores, process-local throttling or the in-process event bus provide multi-instance durability.
 
 ## Day 72 implementation record
 
@@ -146,7 +146,7 @@ The Day 72 transition table and its 25-pair spec intentionally contain **five** 
 | `POST /auth/logout` | Bearer | 204 | 401 unauthenticated. Clears the user's current refresh-token hash; access tokens are not revoked early. |
 | `GET /auth/me` | Bearer | 200 | 401 missing/invalid token. Returns the authenticated user's identity and roles. |
 | `GET /orders` | Bearer | 200 | 400 invalid query, 401 unauthenticated. Returns only orders the caller may read. |
-| `POST /orders` | Bearer | 201 | 400 validation, 401 unauthenticated, 404 missing restaurant, 409 closed restaurant, 422 dish/restaurant mismatch. |
+| `POST /orders` | Customer or staff (Bearer) | 201 | 400 validation, 401 unauthenticated, 403 courier/restaurant role refused, 404 missing restaurant, 409 closed restaurant, 422 dish/restaurant mismatch. |
 | `GET /orders/{id}` | Bearer | 200 | 400 malformed id, 401 unauthenticated, 404 missing or not visible. |
 | `DELETE /orders/{id}` | Bearer | 204 | 400 malformed id, 401 unauthenticated, 403 disallowed cancellation, 404 hidden/missing. Empty response; idempotent contract. |
 | `PATCH /orders/{id}/status` | Bearer | 200 | 400 invalid input, 401 unauthenticated, 403 disallowed actor, 404 hidden/missing, 409 invalid transition. |
@@ -164,7 +164,7 @@ The Day 72 transition table and its 25-pair spec intentionally contain **five** 
 | `GET /restaurants/{restaurantId}/dishes` | Public | 200 | 400 malformed id/query, 404 restaurant missing. |
 | `GET /restaurants/{restaurantId}/dishes/{dishId}` | Public | 200 | 400 malformed id, 404 restaurant or dish missing / dish not in parent menu. |
 
-The route list is taken from the generated Day 72 OpenAPI snapshot. Role and policy checks are more specific than a simple role label: order visibility depends on ownership/assignment, and restaurant image/menu writes are restricted to the restaurant associated with the caller.
+The route list is taken from the Day 72 OpenAPI snapshot, with the Day 73 POST /orders 403 role response added to the contract. Role and policy checks are more specific than a simple role label: order visibility depends on ownership/assignment, dish updates use DishPolicy, and restaurant image/menu writes are restricted to the restaurant associated with the caller.
 
 ### 3.2 Request and response conventions
 
@@ -199,9 +199,9 @@ The route list is taken from the generated Day 72 OpenAPI snapshot. Role and pol
 
 - The JWT access token is short-lived (15 minutes); refresh tokens are longer-lived (7 days), stored as hashes and rotated on use.
 - The global JWT guard protects routes by default; `@Public()` is the explicit exception.
-- `RolesGuard` handles broad role eligibility. `OrderPolicy` handles ownership, assignment and action-specific rules.
+- `RolesGuard` handles broad role eligibility. `OrderPolicy` handles order ownership, assignment and action-specific rules; `DishPolicy` and `DishManageGuard` restrict menu updates to staff or the owning restaurant.
 - A resource a caller cannot see is hidden with 404. A caller who can see a resource but cannot perform the requested action receives 403.
-- The restaurant role is associated with a `restaurantId`; menu and image operations must be scoped to that restaurant.
+- The restaurant role is associated with a `restaurantId`; menu and image operations must be scoped to that restaurant. POST /orders is customer/staff only; restaurant and courier roles are denied at the role guard.
 - `POST /auth/logout` now revokes the current refresh-token hash. Because the current user record stores only one hash, logout revokes refresh for all devices. It does not invalidate existing stateless access tokens before expiry.
 
 ## 4. Backend architecture
@@ -354,44 +354,49 @@ flowchart TD
 
 ### Day 72 closure record
 
-| Day 72 item | Result |
+| Item | Result |
 |---|---|
-| ~~Nested restaurant menu route~~ | Already implemented in the Day 70 baseline. Its public parent check and `Page<Dish>` response are retained and covered by collection assertions. |
-| ~~Dish update endpoint~~ | Added `PATCH /dishes/{id}`, optional name/price fields, resource-level `DishPolicy` and regression tests. `restaurantId` is not patchable. |
-| ~~Logout endpoint~~ | Added `POST /auth/logout` with 204; refresh is revoked for all devices, while existing access tokens expire naturally. |
-| ~~Order snapshot, transition and common response consistency~~ | Day 70 already captured per-unit name/price snapshots and used santim plus `Page<T>`. Day 72 adds old-order price regression assertions and extracts the transition table with 25 pair tests (five legal status-to-status moves). |
+| Nested restaurant menu route | Already existed in the Day 70 baseline; parent existence is checked and the response remains Page<Dish>. |
+| Dish update endpoint | Added PATCH /dishes/{id} with optional fields, immutable restaurantId, DishPolicy and DishManageGuard. |
+| Logout endpoint | Added POST /auth/logout with 204. The current refresh hash is cleared; already-issued access tokens expire naturally. |
+| Price snapshots, order transitions and common response conventions | Day 70 already captured per-item name/price, used integer santim and Page<T>. Day 72 added regression tests and extracted the transition table; five status-to-status transitions are legal. |
 
-The design is a target contract, but the following verified limitations remain visible so the capstone work does not misrepresent the current system.
-The design is a target contract, but the Day 70 handover records the following verified limitations. They remain visible here so the capstone work does not misrepresent the current system.
+### Day 73 closure record
 
-| Priority | Divergence / evidence | Impact | Planned owner |
-|---|---|---|---|
-| P0 | Day 69 Postman collection has not yet had a verified successful full Newman run. The last run reached 46 requests but setup logins returned 400; a separate direct attempt returned 401. | Authenticated collection failures may be cascades from setup; root cause remains unresolved. | Day 72/74: reproduce locally, fix first failing setup request and rerun full collection. |
-| P1 | Repositories for users, restaurants, dishes, orders and support are in-memory. | Data disappears on restart and is not shared by multiple API processes. | Later persistence module; preserve repository interfaces and add migrations/idempotent seed. |
-| P1 | Throttler uses process-local in-memory counters; Redis is used by BullMQ but not as the throttler store. | Effective limits can multiply across API instances. | Later scaling/security task: Redis-backed storage and multi-instance test. |
-| P1 | No application-level e2e spec currently boots the real Nest module graph. | Unit tests and Postman checks do not fully prove providers, middleware, Redis jobs and HTTP integration together. | Module 6: add isolated e2e setup/teardown. |
-| Accepted risk | Queue outage fallback can send in-process but is not durably retried if the process also fails. | A confirmation may be lost during simultaneous queue and process failure. | Later reliability work: alerting, provider idempotency and durable retry. |
+| Item | Result |
+|---|---|
+| Order creation authorization | POST /orders is explicitly restricted to customer and staff roles. A courier or restaurant user receives 403; no token receives 401. |
+| Dish update authorization | Staff may update any dish; a restaurant user may update only a dish whose restaurantId matches the token. Another restaurant's dish returns 403. |
+| Mass assignment on PATCH | UpdateDishDto exposes only name and priceSantim; attempting to send restaurantId returns 400 through the global strict validation pipe. |
+| Route/role matrix | scripts/authz-matrix.sh checks 45 role-by-route cells plus one cross-tenant dish ownership check. Day 73 checked 46 calls with zero failures. |
+| Security regression | Attacks 1–10 were rerun; attacks 11–13 were added. All thirteen attacks and the additional security checks passed in CI. |
+| Dish live update | DishesService emits dish.updated; the existing Socket.IO gateway sends it only to the owning restaurant:{id} room. No customer-room or global broadcast is used. |
+| Status notification | OrdersService emits the previous and next status. The gateway pushes to authorized order rooms, while a separate listener enqueues a minimal BullMQ job for a customer status email. The HTTP request does not wait for email delivery. |
 
-### Day 72–74 execution sequence
+No code/document divergence from the Day 72–73 implementation is known at this handover. The remaining items are accepted scope or architecture limitations, not unfinished endpoint changes; they are recorded in GAPS.md.
 
-- **Day 72 — Build I:** added the dish update and logout endpoints, extracted the order transition table, and extended regression coverage for price snapshots, response paging and santim values. The complete build/Jest/Newman run still needs runtime verification.
-- **Day 73 — Build II:** complete remaining required endpoints, including an explicit logout/revocation decision; update controllers, DTOs, services, tests and OpenAPI together.
-- **Day 74 — Verification:** run unit tests, build, security checks, API collection checks and the available integration/e2e checks; fix failures and update the gap register with observed evidence.
+### Accepted limitations and deliberate exclusions
 
-### Verification commands and evidence
+- Persistent database adapters remain Module 5 work. Repositories are still in-memory.
+- Refresh-token revocation is per user, not per device, because only one refresh-token hash is stored per user.
+- Throttler counters are process-local; BullMQ's Redis connection is not the throttler's shared storage.
+- If Redis is unavailable when a status-change notification is enqueued, the request still succeeds and the queue failure is logged. Unlike the order-confirmation path, the status-change notification currently has no in-process email fallback; a status email can be missed during a queue outage.
+- Menu price/availability updates are sent to the restaurant room only. Customers re-fetch the public menu; they are not subscribed to menu-change events.
+- Payments and payment-provider settlement remain out of scope.
 
-Run from `day72/addis-eats-api`, using the environment and local services described in the README. The collection's static structure was inspected, but no runtime pass is claimed until these commands are executed:
+### Day 74 ownership
 
-```bash
-npm ci
-npm run build
-npm test
-npm run test:api:check
-npm run test:api
-npm run audit:integration
-```
+Day 74 is documentation and demonstration polish, not another feature build: finalize Swagger descriptions, verify structured logs and README instructions, re-run the clean-clone checklist, update this document against the current OpenAPI snapshot, and rehearse the eight-step demonstration twice. Any new feature idea belongs in GAPS.md, not in an unreviewed Day 74 code change.
 
-Some commands require a running local API and configured Redis/environment variables. Record actual command output; do not mark a check passed merely because the command is listed here. The Day 69 Newman full run remains explicitly unverified until a fresh successful run is captured.
+### Verification evidence
+
+CI run #6 passed the build, unit tests, Postman structural checker, runtime authorization matrix, the original ten plus three new security attacks, the live two-client Socket.IO room demonstration, and the full Newman collection:
+
+- 26 Jest suites / 290 tests passed.
+- 46 authorization calls / zero failures.
+- 13 security attacks and the extra security checks passed.
+- 62 Newman requests / 66 assertions / zero failures.
+- The live check connected Yod and staff: Yod's restaurant socket received dish.updated; the staff socket received no event; the original dish price was restored.
 
 ## Submission checklist
 
@@ -399,12 +404,12 @@ Some commands require a running local API and configured Redis/environment varia
 - [x] Conceptual data model, relationships and ER diagram.
 - [x] Domain invariants with enforcement locations.
 - [x] Six-state order transition model and legal transitions.
-- [x] Complete Day 72 OpenAPI endpoint inventory (24 operations).
+- [x] Complete Day 72–73 OpenAPI endpoint inventory (24 operations).
 - [x] Request/response conventions, authentication, authorization and status-code policy.
 - [x] Four-layer architecture and actual Nest module graph.
 - [x] Cross-cutting concerns and ownership.
 - [x] Five ADRs with context, decision, consequences and status.
-- [x] Day 72 closure record plus remaining gaps with priorities and Day 73–74 ownership.
+- [x] Day 72 and Day 73 closure records plus accepted gaps and Day 74 ownership.
 - [x] Verification commands with honest caveats.
 
-**Baseline references:** the Day 72 `README.md`, `GAPS.md`, `AUDIT.md`, `docs/api-standard.md`, `docs/architecture/module-graph.md`, `openapi.json` and Postman collection in this folder.
+**Implementation references:** README.md, GAPS.md, SECURITY.md, docs/api-standard.md, docs/api-audit.md, docs/architecture/module-graph.md, openapi.json, scripts/authz-matrix.sh, attack.mjs and the Postman collection in this folder.

@@ -1,15 +1,30 @@
-# Day 70–72 — Known gaps and handover
+# Day 73 — Known gaps and implementation handover
 
-## Day 72 status — 2026-12-17
+## Day 73 status — 2026-12-17
 
-The following Day 72 build items are implemented in the Day 72 snapshot and have dedicated code/tests or collection assertions:
+The following Day 72–73 implementation items are complete and verified:
 
-- `PATCH /api/v1/dishes/:id`: partial update DTO, dish-specific resource policy, guard and unit tests. Restaurant ownership cannot be changed in the patch.
-- `POST /api/v1/auth/logout`: clears the current refresh-token hash and documents the all-device / access-token-expiry behavior.
-- Order transitions: centralized transition table and 25 pairwise unit cases. Five status-to-status pairs pass; creation into PENDING is a separate lifecycle event.
-- Existing Day 70 guarantees retained and asserted: nested restaurant menu `Page<T>`, order-time price/name snapshots, whole-santim values and consistent paginated collection envelopes.
+- POST /orders requires customer or staff role. Courier and restaurant roles are explicitly refused (403).
+- Dish PATCH has resource-level ownership policy; cross-restaurant update is refused (403), and restaurantId mass assignment is refused (400).
+- The route/role matrix completed 46 HTTP checks with zero failures.
+- Security attacks 1–13 passed, including cross-restaurant dish edit, PATCH mass assignment and 200-parent menu enumeration (four 200 responses, 196 clean 404s, zero 500s).
+- Dish live updates reach only the authenticated owning restaurant's Socket.IO room. CI connected Yod and a separate staff account simultaneously, changed and restored dish 1, and proved the staff socket received no dish.updated event.
+- Order status changes are published to authorized realtime rooms and enqueue a BullMQ status-email job through a separate listener/worker path.
+- CI run #6 passed build, 26 Jest suites / 290 tests, Postman structural checks, the authorization matrix, security attacks, the live two-client socket test and full Newman: 62 requests, 66 assertions, zero failures.
 
-**Verification result:** [CI run #7](https://github.com/tsega-ab1/codeops-portfolio/actions/runs/50019184979) passed `npm ci`, `npm run build`, 24 Jest suites / 278 tests, and the official `npm run test:api:check`. The checker reports 56 requests, 29 expected refusals and valid test/pre-request scripts. The full Newman API run has not been executed; it still requires local Redis, configured environment values, the local API and Newman. Do not report the full API collection as green until that run passes.
+## Remaining accepted gaps — with rationale
+
+| Kind | Gap / reason | Next owner |
+|---|---|---|
+| Planned scope | No persistent database yet. Current repositories are in-memory; data disappears on restart. This is the intended Module 5 persistence exercise behind existing repository interfaces. | Module 5 |
+| Known limitation | Refresh-token revocation is per user, not per device. There is one stored refresh hash, so logging out on one device logs out all devices. Per-session token storage is a later auth enhancement. | Future auth hardening |
+| Known limitation | Throttler counters are process-local memory. BullMQ uses Redis, but the HTTP throttler does not yet use a shared Redis store. Limits can multiply across multiple API instances. | Module 7 / scaling |
+| Known limitation | A status-change queue insertion failure is logged and does not fail the status update. Unlike the order-confirmation path, no in-process status-email fallback exists; a status email may be missed if Redis is unavailable at transition time. | Reliability follow-up |
+| Accepted risk | There is no end-to-end Jest suite booting the full Nest application graph with disposable infrastructure. CI runs the real built application, live scripts and Newman, but those are not a substitute for a repeatable test:e2e suite. | Module 6 |
+| Considered and refused | Dish price/availability events are not broadcast to customers. Customers can fetch the public menu when needed; a global/customer-room event would add noise and disclose restaurant operational changes to clients that are not watching a menu. | No implementation planned |
+| Deliberately out of scope | Payment-provider settlement and a production payment ledger are not part of Module 4. | Later product scope |
+
+The Day 72–73 code/document divergences have been closed. Section 7 in DESIGN.md records the closure; the items above are accepted scope or architecture limitations, not unfinished endpoint patches.
 
 ---
 

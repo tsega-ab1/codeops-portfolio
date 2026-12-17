@@ -1,4 +1,4 @@
-# SECURITY.md: Addis Eats API, Day 63
+# SECURITY.md: Addis Eats API — Day 63 and Day 73
 
 Run on 2026-11-25 against my own API on my own machine (`bash attack.sh --write`). Every "What actually happened" cell is
 copied from that run, not written by hand. "Before today" is what the Day 62 code did when I probed it ahead of the hardening.
@@ -55,3 +55,28 @@ A determined, funded attacker is a different discipline and is not claimed to be
 
 ## My own attack (homework)
 Add the eleventh row here after reading my own controllers for the check I skipped.
+
+
+## Day 73 security re-run — 2026-12-17
+
+The ten original attacks were rerun against the Day 72–73 application. Attacks 11–13 were added for the new dish update route and public restaurant-menu sub-resource. Results below are from the Day 73 CI verification; this entry does not replace the original Day 63 record.
+
+| # | Attack | Observed result | Result |
+|---|---|---|---|
+| 1 | Enumerate orders with a customer's token | Own orders returned 200; other order IDs returned 404. | PASS |
+| 2 | Register with client-supplied roles: ["staff"] | 400 from strict DTO validation. | PASS |
+| 3 | Six wrong login attempts | Five 401 responses; sixth 429 with Retry-After: 900 seconds. | PASS |
+| 4 | Submit a 5 MB JSON body | 413, no stack trace. | PASS |
+| 5 | Customer attempts to cancel a protected order | 403. | PASS |
+| 6 | Request protected route without token | 401. | PASS |
+| 7 | Use an expired access token | 401. | PASS |
+| 8 | Request Swagger in production | 404. | PASS |
+| 9 | Unapproved CORS preflight | No Access-Control-Allow-Origin permission. | PASS |
+| 10 | Trigger a deliberate server exception | Generic five-field 500, no stack trace. | PASS |
+| 11 | Yod updates Kategna's dish using PATCH /dishes/3 | 403 from DishPolicy / DishManageGuard. | PASS |
+| 12 | Add restaurantId to a dish PATCH body | 400: restaurantId is not a writable property. | PASS |
+| 13 | Enumerate GET /restaurants/1..200/dishes | Four existing parents returned 200; 196 missing parents returned 404; zero 500s. | PASS |
+
+Additional checks x1–x8 also passed: response security headers, general request volume, health-check exemption, unsafe name rejection, malformed JSON handling, client-supplied dish id, customer-created restaurant refusal, and customer-created dish refusal.
+
+The x8 rule is not staff-only: POST /dishes accepts staff or the restaurant user that owns the menu; MenuPolicy enforces that resource boundary. POST /orders is different and is customer/staff only.
