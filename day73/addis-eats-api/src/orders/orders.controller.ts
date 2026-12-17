@@ -10,6 +10,7 @@ import {
   Patch,
   Post,
   Query,
+  Req,
   UseInterceptors,
 } from "@nestjs/common";
 import {
@@ -20,6 +21,7 @@ import {
   ApiBearerAuth,
   ApiTags,
 } from "@nestjs/swagger";
+import type { Request } from "express";
 import type { AuthenticatedUser } from "../common/auth/auth.types.js";
 import { CheckPolicy } from "../common/decorators/check-policy.decorator.js";
 import { CurrentOrder } from "../common/decorators/current-order.decorator.js";
@@ -94,8 +96,10 @@ export class OrdersController {
     409: "The restaurant is closed and is not taking orders.",
     422: "A dish in the lines is not on that restaurant's menu.",
   })
-  create(@Body() dto: CreateOrderDto, @CurrentUser() user: AuthenticatedUser): Order {
-    return this.orders.create(dto, user);
+  create(@Req() request: Request, @Body() dto: CreateOrderDto, @CurrentUser() user: AuthenticatedUser): Order {
+    const header = request.headers["x-request-id"];
+    const requestId = Array.isArray(header) ? header[0] : header;
+    return this.orders.create(dto, user, requestId);
   }
 
   @Patch(":id/status")
