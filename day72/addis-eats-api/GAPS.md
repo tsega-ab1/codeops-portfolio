@@ -1,4 +1,19 @@
-# Day 70 — Known gaps
+# Day 70–72 — Known gaps and handover
+
+## Day 72 status — 2026-12-17
+
+The following Day 72 build items are implemented in the Day 72 snapshot and have dedicated code/tests or collection assertions:
+
+- `PATCH /api/v1/dishes/:id`: partial update DTO, dish-specific resource policy, guard and unit tests. Restaurant ownership cannot be changed in the patch.
+- `POST /api/v1/auth/logout`: clears the current refresh-token hash and documents the all-device / access-token-expiry behavior.
+- Order transitions: centralized transition table and 25 pairwise unit cases. Five status-to-status pairs pass; creation into PENDING is a separate lifecycle event.
+- Existing Day 70 guarantees retained and asserted: nested restaurant menu `Page<T>`, order-time price/name snapshots, whole-santim values and consistent paginated collection envelopes.
+
+**Verification caveat:** the Postman JSON and every test/pre-request script were structurally parsed; all 56 requests have tests, 29 are marked expected refusals, and no JWT-like token or non-empty secret was found in the example environments. The actual `npm run build`, `npm test`, official `npm run test:api:check` and full Newman run have not been executed in this environment. Do not report a green runtime suite until those commands pass in the clean local setup or CI.
+
+---
+
+# Day 70 handover gaps (historical baseline)
 
 These are the five highest-priority gaps at the Day 70 handover. They are deliberately specific; a gap is not closed by a comment or a green unit test.
 

@@ -196,3 +196,21 @@ One page. The API follows it. When the two disagree, one of them is wrong and ge
 - **Draft, never decide.** A model may draft or label something a person reviews; it must never decide anything consequential (refunds, totals, which courier is nearest). A generated description is labelled as a suggestion and is never published without the restaurant's approval.
 - **Streaming:** a dish-description draft streams over `/dishes` (`draftDescription { dishId }`; events `dish.description.chunk`, `.done`, `.failed`) to the requesting client only. A client must discard a draft that does not end in `done`. Drafts are limited per user per hour (`AI_DRAFTS_PER_HOUR`, because the HTTP rate limiter does not reach a socket), one at a time per connection, and a disconnect stops the generation.
 - **Support routes:** `POST /support-messages` (any login; 20 an hour per address), `GET /support-messages` (staff see all and filter by category and urgency; a customer sees their own), `GET /support-messages/:id` (the owner or staff; anyone else gets the same 404 as a missing message). Only staff see the audit block.
+
+
+## 15. Day 72 — Dish updates and logout
+
+### `PATCH /dishes/:id`
+
+- A partial update changes only the fields supplied. The current writable fields are `name` and `priceSantim`; an empty body is a 400.
+- `restaurantId` is immutable. A dish cannot be moved between restaurants through PATCH.
+- The caller must be staff or a restaurant-role user whose token `restaurantId` matches the dish's restaurant. The role guard answers broad eligibility; `DishPolicy` and `DishManageGuard` enforce resource ownership.
+- Success is 200 with the updated dish. Invalid/empty input is 400, unauthenticated is 401, wrong owner/role is 403, and unknown dish is 404.
+- An update to the current menu price never changes an existing order: the order has already captured the dish name and price at order time.
+
+### `POST /auth/logout`
+
+- Requires a valid access token and returns 204 with an empty body.
+- Clears the user's current refresh-token hash. Any copy of that refresh token can no longer be used.
+- The application currently stores one refresh-token hash per user. Logging out therefore revokes refresh on all devices, not only the device that made the request.
+- Access tokens are stateless and remain valid until their expiry (normally within 15 minutes). The client must discard both tokens locally.
