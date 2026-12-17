@@ -18,16 +18,7 @@ import type { OrderCancelled, OrderStatusChanged } from "./order.events.js";
 import { ORDER_REPOSITORY } from "./order.repository.js";
 import type { OrderRepository } from "./order.repository.js";
 import type { Area, Dish, Order, OrderStatus } from "./order.types.js";
-
-// The invariant, as data. Record<OrderStatus, ...> means a sixth status is a BUILD ERROR
-// until someone decides what it may become.
-const ALLOWED: Record<OrderStatus, readonly OrderStatus[]> = {
-  PENDING: ["PREPARING", "CANCELLED"],
-  PREPARING: ["ON_THE_WAY", "CANCELLED"],
-  ON_THE_WAY: ["DELIVERED"],
-  DELIVERED: [], // terminal
-  CANCELLED: [], // terminal
-};
+import { canTransitionOrder } from "./order.transitions.js";
 
 @Injectable()
 export class OrdersService {
@@ -138,7 +129,7 @@ export class OrdersService {
   // 404 if the order is missing, 409 if its CURRENT state refuses the move
   updateStatus(id: number, next: OrderStatus): Order {
     const order = this.find(id);
-    if (!ALLOWED[order.status].includes(next)) {
+    if (!canTransitionOrder(order.status, next)) {
       throw new InvalidTransitionError(order.status, next);
     }
     const updated = this.repository.save({ ...order, status: next });

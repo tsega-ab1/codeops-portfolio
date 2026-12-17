@@ -833,6 +833,57 @@
           ]
         },
         {
+          "name": "Staff cannot move PREPARING back to PENDING [expected refusal]",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/orders/{{protectedOrderId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"PENDING\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{staffToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "[expected refusal] PREPARING cannot move backwards to PENDING; state-machine refusal is HTTP 409."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"backwards transition returns 409\", () => {",
+                  "  pm.response.to.have.status(409);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(409);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Customer cannot cancel after preparation starts [expected refusal]",
           "request": {
             "method": "DELETE",
