@@ -17,7 +17,7 @@ Read DESIGN.md for the architecture and endpoint inventory, day73-checklist.md f
 
 ## Day 73 verification baseline — CI run #10
 
-GitHub Actions run #6 passed:
+GitHub Actions run #10 passed:
 
 - npm ci, npm run build, and shell/Node script syntax validation.
 - 26 Jest suites and 290 tests.
