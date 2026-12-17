@@ -101,7 +101,6 @@ export class OrdersController {
   @Patch(":id/status")
   @Roles("courier", "staff") // the ROLE gate: customers and restaurants stop here
   @CheckPolicy("updateStatus") // the POLICY gate: a courier only for an order assigned to them
-  @ApiBearerAuth("bearer")
   @ApiOperation({
     summary: "Move an order to its next status (staff, or the courier it is assigned to)",
     description:
@@ -126,7 +125,6 @@ export class OrdersController {
 
   @Delete(":id")
   @CheckPolicy("cancel") // staff always; a customer only for their own order, only while it is PENDING
-  @ApiBearerAuth("bearer")
   @HttpCode(HttpStatus.NO_CONTENT) // 204 every time, even on a repeat call
   @ApiOperation({
     summary: "Cancel (delete) an order (staff, or its owner while it is PENDING)",
