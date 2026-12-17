@@ -23,6 +23,8 @@ The sixth arrow in the diagram is initial state → PENDING (order creation), no
 
 ## Verification
 
+The repository now includes [Day 72 backend checks](../../.github/workflows/day72-backend-ci.yml), merged into `main`. A push to this branch triggers CI for build, Jest unit tests and the official Postman structural checker. The result for the current revision is still pending; the full Newman API run remains a separate local verification.
+
 - [x] Postman collection parses as Postman v2.1 JSON.
 - [x] All 56 requests have test scripts.
 - [x] 29 of 56 requests are marked as expected refusals (more than half).
