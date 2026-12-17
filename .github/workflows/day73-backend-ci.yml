@@ -68,6 +68,7 @@ jobs:
           node --check attack.mjs
           node --check scripts/dish-room-demo.mjs
           node --check scripts/log-correlation-demo.mjs
+          node --check scripts/check-openapi.mjs
 
       - name: Build
         run: npm run build
@@ -96,8 +97,9 @@ jobs:
 
       - name: Export OpenAPI and verify the committed contract
         run: |
+          cp openapi.json /tmp/openapi.committed.json
           npm run export:openapi
-          git diff --exit-code -- openapi.json
+          node scripts/check-openapi.mjs /tmp/openapi.committed.json openapi.json
 
       - name: Start the API
         run: |
