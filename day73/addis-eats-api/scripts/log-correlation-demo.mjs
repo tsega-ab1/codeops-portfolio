@@ -86,6 +86,16 @@ if (sensitivePatterns.some((pattern) => pattern.test(logText))) {
   throw new Error("A token, email address or phone number appears in the application log. Review redaction before assessment.");
 }
 
+// Delete the demonstration order after its confirmation has been delivered. It was created by Almaz
+// and is still PENDING, so the normal owner-cancel policy allows this cleanup before later regression tests.
+const cleanup = await fetch(`${baseUrl}/orders/${order.body.id}`, {
+  method: "DELETE",
+  headers: { authorization: `Bearer ${login.body.accessToken}` },
+});
+if (cleanup.status !== 204) {
+  throw new Error(`The demonstration order could not be cleaned up (HTTP ${cleanup.status}).`);
+}
+
 console.log(`PASS: order request ${requestId} is traceable through HTTP, queue, worker and email delivery.`);
 console.log(`PASS: ${expectedMessages.length} expected log events share one requestId; no token, email or phone was found in the application log.`);
 console.log(`Order id: ${order.body.id}; log file: ${logPath}`);
