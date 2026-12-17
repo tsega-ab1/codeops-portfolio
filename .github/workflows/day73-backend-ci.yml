@@ -1,4 +1,4 @@
-name: Day 73 backend capstone checks
+name: Day 74 backend assessment checks
 
 on:
   push:
@@ -66,6 +66,7 @@ jobs:
           bash -n scripts/authz-matrix.sh attack.sh
           node --check attack.mjs
           node --check scripts/dish-room-demo.mjs
+          node --check scripts/log-correlation-demo.mjs
 
       - name: Build
         run: npm run build
@@ -92,9 +93,15 @@ jobs:
           THROTTLE_REGISTER_LIMIT=10000
           EOF
 
+
+      - name: Export OpenAPI and verify the committed contract
+        run: |
+          npm run export:openapi
+          git diff --exit-code -- openapi.json
+
       - name: Start the API
         run: |
-          node dist/main.js > /tmp/addis-eats-day73.log 2>&1 &
+          node dist/main.js > /tmp/addis-eats-day74.log 2>&1 &
           echo $! > /tmp/addis-eats-day73.pid
           for attempt in $(seq 1 60); do
             if curl --fail --silent http://127.0.0.1:3000/api/v1/health > /dev/null; then
@@ -135,16 +142,25 @@ jobs:
         env:
           TEST_PASSWORD: Backend-Capstone-CI-Password-73
 
-      - name: Upload Day 73 verification evidence
+
+      - name: Trace an order request through the confirmation worker
+        run: node scripts/log-correlation-demo.mjs
+        env:
+          TEST_PASSWORD: Backend-Capstone-CI-Password-73
+          BASE_URL: http://127.0.0.1:3000/api/v1
+          APP_LOG: /tmp/addis-eats-day74.log
+
+      - name: Upload Day 74 assessment evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: day73-verification-evidence
+          name: day74-assessment-evidence
           if-no-files-found: warn
           path: |
             day73/addis-eats-api/reports/api-tests.html
             day73/addis-eats-api/SECURITY.md
-            /tmp/addis-eats-day73.log
+            /tmp/addis-eats-day74.log
+            day73/addis-eats-api/openapi.json
             /tmp/attack-3057.log
             /tmp/attack-3058.log
             /tmp/attack-3059.log
