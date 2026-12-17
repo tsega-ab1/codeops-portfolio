@@ -1,0 +1,46 @@
+name: Day 72 backend checks
+
+on:
+  push:
+    branches:
+      - "day-72/**"
+    paths:
+      - "day72/addis-eats-api/**"
+      - ".github/workflows/day72-backend-ci.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "day72/addis-eats-api/**"
+      - ".github/workflows/day72-backend-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: day72/addis-eats-api
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: day72/addis-eats-api/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Unit tests
+        run: npm test -- --runInBand
+
+      - name: Validate Postman collection and scripts
+        run: npm run test:api:check
