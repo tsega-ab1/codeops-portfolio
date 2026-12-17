@@ -1,6 +1,6 @@
 # Addis Eats API — Backend Capstone (Day 74)
 
-NestJS backend for the Module 4 capstone. This folder is the cumulative Day 72–73 implementation snapshot; earlier day folders remain unchanged. Setup: npm ci, copy .env.example to .env, set distinct JWT_ACCESS_SECRET and JWT_REFRESH_SECRET values (32+ characters each), set SEED_PASSWORD (10+ characters), start local Redis, then run npm run start:dev. Development data is created during application startup.
+NestJS backend for the Module 4 capstone. This folder is the cumulative Day 72–73 implementation snapshot with Day 74 documentation and assessment handover; earlier day folders remain unchanged. Setup: npm ci, copy .env.example to .env, set distinct JWT_ACCESS_SECRET and JWT_REFRESH_SECRET values (32+ characters each), set SEED_PASSWORD (10+ characters), start local Redis, then run npm run start:dev. Development data is created during application startup.
 
 Base URL: http://127.0.0.1:3000/api/v1
 
