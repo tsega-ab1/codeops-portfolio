@@ -1615,8 +1615,8 @@
           "dishes"
         ],
         "summary": "Update a dish on its existing restaurant menu",
-        "description": "PATCH applies only supplied fields. A dish cannot be moved to another restaurant; restaurantId is not an updateable field.",
-        "operationId": "DishesController_update",
+        "description": "PATCH applies only the supplied fields. A dish cannot be moved to another restaurant; restaurantId is not an updateable field.",
+        "operationId": "DishesController_update_v1",
         "parameters": [
           {
             "name": "id",
@@ -1649,7 +1649,7 @@
             }
           },
           "400": {
-            "description": "Validation failed: a field is missing or malformed, the price is not a whole number of santim between 1 and 10,000,000, or an undeclared field was sent.",
+            "description": "The id is malformed, the patch is empty, or a supplied field is invalid/undeclared.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1669,7 +1669,7 @@
             }
           },
           "403": {
-            "description": "The caller is not staff or the restaurant that owns the dish.",
+            "description": "The caller is neither staff nor the restaurant that owns this dish.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2013,7 +2013,7 @@
           "auth"
         ],
         "summary": "Log out the current user",
-        "description": "Revokes the user's current refresh token immediately. Access tokens are stateless and remain valid until expiry (normally within 15 minutes). One refresh-token hash is stored per user, so logging out revokes refresh on all devices.",
+        "description": "Revokes the user's current refresh token immediately. Access tokens are stateless and remain valid until they expire (normally within 15 minutes). The application stores one refresh-token hash per user, so logging out revokes refresh on all devices.",
         "operationId": "AuthController_logout_v1",
         "parameters": [],
         "responses": {
