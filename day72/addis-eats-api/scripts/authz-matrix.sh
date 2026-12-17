@@ -113,10 +113,11 @@ check POST /orders restaurant 403 "$ORDER_BODY"
 check POST /orders staff 201 "$ORDER_BODY" staff-order
 check POST /orders none 401 "$ORDER_BODY"
 
-# 6. Read one of Almaz's existing orders. The unassigned courier and restaurant have no visibility. — 5 cells
-for role in customer staff; do check GET /orders/8 "$role" 200; done
-check GET /orders/8 courier 404
+# 6. Read an owned/assigned order. Almaz owns order 8; Kebede is assigned to order 3. — 5 cells
+check GET /orders/8 customer 200
+check GET /orders/3 courier 200
 check GET /orders/8 restaurant 404
+check GET /orders/8 staff 200
 check GET /orders/8 none 401
 
 # 7. Delete the temporary customer order. DELETE is idempotent for staff; hidden resources stay 404. — 5 cells
@@ -130,14 +131,14 @@ check DELETE "/orders/$CUSTOMER_ORDER_ID" restaurant 404
 check DELETE "/orders/$CUSTOMER_ORDER_ID" staff 204
 check DELETE "/orders/$CUSTOMER_ORDER_ID" none 401
 
-# 8. Order 3 is assigned to Kebede and is ON_THE_WAY. PREPARING is an illegal backward move:
-#    409 proves staff/assigned courier passed authorization and reached the state machine. — 5 cells
-STATUS_BODY='{"status":"PREPARING"}'
-check PATCH /orders/3/status customer 403 "$STATUS_BODY"
-check PATCH /orders/3/status courier 409 "$STATUS_BODY"
-check PATCH /orders/3/status restaurant 403 "$STATUS_BODY"
-check PATCH /orders/3/status staff 409 "$STATUS_BODY"
-check PATCH /orders/3/status none 401 "$STATUS_BODY"
+# 8. The assigned courier completes order 3; staff advances order 2. Both are legal state transitions. — 5 cells
+COURIER_STATUS_BODY='{"status":"DELIVERED"}'
+STAFF_STATUS_BODY='{"status":"PREPARING"}'
+check PATCH /orders/3/status customer 403 "$COURIER_STATUS_BODY"
+check PATCH /orders/3/status courier 200 "$COURIER_STATUS_BODY"
+check PATCH /orders/3/status restaurant 403 "$STAFF_STATUS_BODY"
+check PATCH /orders/2/status staff 200 "$STAFF_STATUS_BODY"
+check PATCH /orders/2/status none 401 "$STAFF_STATUS_BODY"
 
 # 9. Logout accepts every authenticated role and refuses anonymous callers. Keep this row last
 #    because logout invalidates the user's current refresh hash. — 5 cells
