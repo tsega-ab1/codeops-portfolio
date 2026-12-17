@@ -12,7 +12,7 @@
 ## Logs and privacy
 
 - [ ] One order request is traced through HTTP completion, order creation, confirmation queue, worker start, email delivery and job completion with one requestId.
-- [ ] `grep -nE 'eyJ|@|\\+251|\\b09[0-9]{8}\\b' app.log` returns no credentials or contact details.
+- [ ] `grep -nE 'eyJ|@|\+251|\b09[0-9]{8}\b' app.log` returns no credentials or contact details.
 - [ ] The order payload is not logged; redaction covers authorization headers, passwords, emails, tokens and phone fields.
 
 ## Documents
