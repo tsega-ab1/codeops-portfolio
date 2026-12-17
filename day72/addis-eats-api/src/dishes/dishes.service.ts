@@ -1,4 +1,6 @@
 import { BadRequestException } from "@nestjs/common";
+import { EventEmitter2 } from "@nestjs/event-emitter";
+import { DISH_DOMAIN_EVENTS } from "./dish.events.js";
 import { ImageService } from "../common/images/image.service.js";
 import { matchesText, paginate, sortRows } from "../common/page.js";
 import type { Page } from "../common/page.js";
@@ -19,6 +21,7 @@ export class DishesService {
     private readonly repo: DishRepository,
     private readonly restaurants: RestaurantLookup,
     private readonly images: ImageService,
+    private readonly events?: Pick<EventEmitter2, "emit">,
   ) {}
 
   findAll(query: FindDishesQuery): Page<Dish> {
@@ -70,11 +73,19 @@ export class DishesService {
     if (dto.name === undefined && dto.priceSantim === undefined) {
       throw new BadRequestException("At least one dish field must be supplied");
     }
-    return this.repo.save({
+    const updated = this.repo.save({
       ...dish,
       ...(dto.name !== undefined ? { name: dto.name } : {}),
       ...(dto.priceSantim !== undefined ? { priceSantim: dto.priceSantim } : {}),
     });
+
+    // Domain event only: this service knows neither Socket.IO nor the notification queue.
+    this.events?.emit(DISH_DOMAIN_EVENTS.updated, {
+      dishId: updated.id,
+      restaurantId: updated.restaurantId,
+      priceSantim: updated.priceSantim,
+    });
+    return updated;
   }
 
   async setImage(id: number, file: Express.Multer.File): Promise<Dish> {

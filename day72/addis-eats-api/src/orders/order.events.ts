@@ -1,4 +1,4 @@
-import type { Order } from "./order.types.js";
+import type { Order, OrderStatus } from "./order.types.js";
 
 // In-process application events (not the public socket contract: that is realtime/events.ts).
 // OrdersService emits these and forgets. The gateway listens, and so could a mailer or an SMS sender: adding a listener
@@ -11,6 +11,7 @@ export const ORDER_DOMAIN_EVENTS = {
 
 export interface OrderStatusChanged {
   order: Order;
+  from: OrderStatus;
 }
 export interface OrderCancelled {
   order: Order; // the order as it was, so listeners still know who owned it

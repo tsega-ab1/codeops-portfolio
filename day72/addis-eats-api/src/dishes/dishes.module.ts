@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { EventEmitter2 } from "@nestjs/event-emitter";
 import { ImageService } from "../common/images/image.service.js";
 import { MenuPolicy } from "../common/policies/menu.policy.js";
 import { DishPolicy } from "../common/policies/dish.policy.js";
@@ -18,9 +19,9 @@ import { RestaurantDishesController } from "./restaurant-dishes.controller.js";
     { provide: DISH_REPOSITORY, useClass: InMemoryDishRepository },
     {
       provide: DishesService,
-      useFactory: (repo: DishRepository, restaurants: RestaurantsService, images: ImageService) =>
-        new DishesService(repo, restaurants, images),
-      inject: [DISH_REPOSITORY, RestaurantsService, ImageService],
+      useFactory: (repo: DishRepository, restaurants: RestaurantsService, images: ImageService, events: EventEmitter2) =>
+        new DishesService(repo, restaurants, images, events),
+      inject: [DISH_REPOSITORY, RestaurantsService, ImageService, EventEmitter2],
     },
     MenuPolicy,
     DishPolicy,

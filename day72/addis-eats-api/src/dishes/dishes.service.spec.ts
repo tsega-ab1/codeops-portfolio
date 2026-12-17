@@ -26,4 +26,25 @@ describe("DishesService.update", () => {
     const service = makeService();
     expect(() => service.update(service.findOne(1), {})).toThrow(BadRequestException);
   });
+
+  it("emits a small dish.updated domain event after a successful menu update", () => {
+    const emit = jest.fn();
+    const service = new DishesService(
+      new InMemoryDishRepository(),
+      { exists: () => true },
+      {} as ImageService,
+      { emit },
+    );
+
+    const original = service.findOne(1);
+    const updated = service.update(original, { priceSantim: original.priceSantim + 100 });
+
+    expect(updated.priceSantim).toBe(original.priceSantim + 100);
+    expect(emit).toHaveBeenCalledWith("dish.updated", {
+      dishId: original.id,
+      restaurantId: original.restaurantId,
+      priceSantim: original.priceSantim + 100,
+    });
+  });
+
 });

@@ -4,6 +4,16 @@ import type { OrderStatus } from "../orders/order.types.js";
 // Events are named after what HAPPENED, not after what a screen should do, so a kitchen tablet and a phone can listen to the same feed.
 // Payloads are the minimum (ids and a timestamp): a client that needs more calls GET /orders/:id, which is the truth.
 
+export const DISH_EVENTS = {
+  updated: "dish.updated",
+} as const;
+
+export interface DishUpdatedEvent {
+  dishId: number;
+  priceSantim: number;
+  at: string;
+}
+
 export const ORDER_EVENTS = {
   status: "order.status",
   cancelled: "order.cancelled",

@@ -135,7 +135,7 @@ export class OrdersService {
     const updated = this.repository.save({ ...order, status: next });
     this.logger.info({ orderId: id, from: order.status, to: next }, "order status changed");
     // Say WHAT HAPPENED and forget. Nothing here knows what a socket is; the gateway (and, later, a mailer) listen.
-    this.events.emit(ORDER_DOMAIN_EVENTS.statusChanged, { order: updated } satisfies OrderStatusChanged);
+    this.events.emit(ORDER_DOMAIN_EVENTS.statusChanged, { order: updated, from: order.status } satisfies OrderStatusChanged);
     return updated;
   }
 

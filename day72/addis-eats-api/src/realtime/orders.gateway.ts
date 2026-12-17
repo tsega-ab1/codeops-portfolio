@@ -17,12 +17,14 @@ import { OrderPolicy } from "../common/policies/order.policy.js";
 import { corsOrigins } from "../config/security.config.js";
 import { OrderNotFoundError } from "../orders/order.errors.js";
 import { ORDER_DOMAIN_EVENTS } from "../orders/order.events.js";
+import { DISH_DOMAIN_EVENTS } from "../dishes/dish.events.js";
+import type { DishUpdated } from "../dishes/dish.events.js";
 import type { OrderCancelled, OrderStatusChanged } from "../orders/order.events.js";
 import type { Order } from "../orders/order.types.js";
 import { OrdersService } from "../orders/orders.service.js";
 import { WatchOrderDto } from "./dto/watch-order.dto.js";
-import { AUTH_EXPIRED_EVENT, CLIENT_MESSAGES, MAX_WATCHED_ORDERS, ORDER_EVENTS, rooms } from "./events.js";
-import type { OrderCancelledEvent, OrderStatusEvent, WsErrorCode } from "./events.js";
+import { AUTH_EXPIRED_EVENT, CLIENT_MESSAGES, DISH_EVENTS, MAX_WATCHED_ORDERS, ORDER_EVENTS, rooms } from "./events.js";
+import type { DishUpdatedEvent, OrderCancelledEvent, OrderStatusEvent, WsErrorCode } from "./events.js";
 import { isAllowedOrigin } from "./origin.js";
 import { WsAuthService } from "./ws-auth.service.js";
 import type { SocketUser } from "./ws-auth.service.js";
@@ -133,6 +135,17 @@ export class OrdersGateway implements OnGatewayConnection, OnGatewayDisconnect {
   onStatusChanged({ order }: OrderStatusChanged): void {
     const payload: OrderStatusEvent = { orderId: order.id, status: order.status, at: new Date().toISOString() };
     this.toOrderAudience(order).emit(ORDER_EVENTS.status, payload);
+  }
+
+  @OnEvent(DISH_DOMAIN_EVENTS.updated)
+  onDishUpdated(event: DishUpdated): void {
+    const payload: DishUpdatedEvent = {
+      dishId: event.dishId,
+      priceSantim: event.priceSantim,
+      at: new Date().toISOString(),
+    };
+    // Restaurant users joined this room after authenticating. Never broadcast a menu change globally.
+    this.server.to(rooms.restaurant(event.restaurantId)).emit(DISH_EVENTS.updated, payload);
   }
 
   @OnEvent(ORDER_DOMAIN_EVENTS.cancelled)

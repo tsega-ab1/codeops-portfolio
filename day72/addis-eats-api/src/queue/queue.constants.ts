@@ -5,6 +5,7 @@ export const MAINTENANCE_QUEUE = "maintenance";
 
 export const JOB = {
   orderConfirmed: "order-confirmed",
+  orderStatusChanged: "order-status-changed",
   triageSupportMessage: "triage-support-message",
   sweepOrphans: "sweep-orphans",
 } as const;
@@ -14,6 +15,7 @@ export const JOB = {
 // only digits is refused too. Dashes and a word in front keep both rules happy.
 export const jobIds = {
   orderConfirmed: (orderId: number): string => `order-confirmed-${orderId}`,
+  orderStatusChanged: (orderId: number, to: string): string => `order-status-${orderId}-${to.toLowerCase()}`,
   triageSupportMessage: (messageId: number): string => `triage-support-message-${messageId}`,
   sweepOrphans: (minute: number): string => `sweep-orphans-${minute}`,
 } as const;
