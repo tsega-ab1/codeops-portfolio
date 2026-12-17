@@ -1,0 +1,142 @@
+name: Day 73 backend capstone checks
+
+on:
+  push:
+    branches:
+      - "day-73/**"
+    paths:
+      - "day72/addis-eats-api/**"
+      - ".github/workflows/day73-backend-ci.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "day72/addis-eats-api/**"
+      - ".github/workflows/day73-backend-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    defaults:
+      run:
+        working-directory: day72/addis-eats-api
+    env:
+      NODE_ENV: test
+      PORT: 3000
+      JWT_ACCESS_SECRET: ci-day73-access-secret-not-for-production-2026
+      JWT_REFRESH_SECRET: ci-day73-refresh-secret-different-production-2026
+      SEED_PASSWORD: Backend-Capstone-CI-Password-73
+      MAIL_DRIVER: console
+      AI_DRIVER: fake
+      REDIS_URL: redis://127.0.0.1:6379
+      THROTTLE_LIMIT: 600
+      # The Postman collection runs five setup logins before six intentional bad logins.
+      # Matrix login calls are separate but share this main API process.
+      THROTTLE_STRICT_LIMIT: 14
+      THROTTLE_REGISTER_LIMIT: 10000
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: day72/addis-eats-api/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate shell and security runner syntax
+        run: |
+          bash -n scripts/authz-matrix.sh attack.sh
+          node --check attack.mjs
+
+      - name: Build
+        run: npm run build
+
+      - name: Unit tests
+        run: npm test -- --runInBand
+
+      - name: Validate Postman collection and scripts
+        run: npm run test:api:check
+
+      - name: Create isolated CI environment
+        run: |
+          cat > .env <<'EOF'
+          NODE_ENV=test
+          PORT=3000
+          JWT_ACCESS_SECRET=ci-day73-access-secret-not-for-production-2026
+          JWT_REFRESH_SECRET=ci-day73-refresh-secret-different-production-2026
+          SEED_PASSWORD=Backend-Capstone-CI-Password-73
+          MAIL_DRIVER=console
+          AI_DRIVER=fake
+          REDIS_URL=redis://127.0.0.1:6379
+          THROTTLE_LIMIT=600
+          THROTTLE_STRICT_LIMIT=14
+          THROTTLE_REGISTER_LIMIT=10000
+          EOF
+
+      - name: Start the API
+        run: |
+          node dist/main.js > /tmp/addis-eats-day73.log 2>&1 &
+          echo $! > /tmp/addis-eats-day73.pid
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:3000/api/v1/health > /dev/null; then
+              echo "API is healthy"
+              exit 0
+            fi
+            if ! kill -0 "$(cat /tmp/addis-eats-day73.pid)" 2>/dev/null; then
+              cat /tmp/addis-eats-day73.log
+              exit 1
+            fi
+            sleep 1
+          done
+          cat /tmp/addis-eats-day73.log
+          echo "API did not become healthy"
+          exit 1
+
+      - name: Run the 45-cell authorization matrix
+        run: TEST_PASSWORD="$SEED_PASSWORD" bash scripts/authz-matrix.sh
+
+      - name: Re-run the ten original attacks and three Day 73 attacks
+        run: bash attack.sh --write
+
+      - name: Install Newman
+        run: npm install --global newman newman-reporter-htmlextra
+
+      - name: Prepare local Postman environment
+        run: cp postman/local.postman_environment.example.json postman/local.postman_environment.json
+
+      - name: Run the full Postman/Newman collection
+        run: npm run test:api
+        env:
+          TEST_PASSWORD: Backend-Capstone-CI-Password-73
+
+      - name: Upload Day 73 verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: day73-verification-evidence
+          if-no-files-found: warn
+          path: |
+            day72/addis-eats-api/reports/api-tests.html
+            day72/addis-eats-api/SECURITY.md
+            /tmp/addis-eats-day73.log
+            /tmp/attack-3057.log
+            /tmp/attack-3058.log
+            /tmp/attack-3059.log
