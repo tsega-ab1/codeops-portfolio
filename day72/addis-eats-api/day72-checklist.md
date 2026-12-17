@@ -23,17 +23,17 @@ The sixth arrow in the diagram is initial state → PENDING (order creation), no
 
 ## Verification
 
-The repository now includes [Day 72 backend checks](../../.github/workflows/day72-backend-ci.yml), merged into `main`. A push to this branch triggers CI for build, Jest unit tests and the official Postman structural checker. The result for the current revision is still pending; the full Newman API run remains a separate local verification.
+The repository includes [Day 72 backend checks](../../.github/workflows/day72-backend-ci.yml), merged into `main`. [CI run #7](https://github.com/tsega-ab1/codeops-portfolio/actions/runs/50019184979) completed successfully for this full Day 72 snapshot. The full Newman API run remains a separate local verification.
 
 - [x] Postman collection parses as Postman v2.1 JSON.
 - [x] All 56 requests have test scripts.
 - [x] 29 of 56 requests are marked as expected refusals (more than half).
 - [x] All Postman test and pre-request scripts pass JavaScript syntax parsing.
 - [x] No JWT-like token is present in the collection; example environment secret/token values are empty.
-- [ ] Run `npm ci`.
-- [ ] Run `npm run build`.
-- [ ] Run `npm test -- --runInBand`.
-- [ ] Run `npm run test:api:check`.
+- [x] Run `npm ci` in CI.
+- [x] Run `npm run build` in CI.
+- [x] Run `npm test -- --runInBand` in CI — 24 suites and 278 tests passed.
+- [x] Run `npm run test:api:check` in CI — 56 requests, 29 expected refusals, scripts parse.
 - [ ] Run the full Newman collection with local Redis, `.env`, local Postman environment and `TEST_PASSWORD`.
 - [ ] Verify a fresh clean clone.
 - [ ] Record actual output and mark only observed runtime checks as passed.

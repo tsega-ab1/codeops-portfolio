@@ -15,7 +15,7 @@ Read [`DESIGN.md`](DESIGN.md) for the architecture, endpoints, state machine and
 
 ## Verification status
 
-The updated Postman collection has 56 requests, each with a test. Its JSON structure and test/pre-request JavaScript syntax were statically checked in this working session (29 requests are marked as expected refusals). This is not a runtime test result. The following still need execution in a configured local clone or CI:
+CI run [#7](https://github.com/tsega-ab1/codeops-portfolio/actions/runs/50019184979) passed dependency installation, `npm run build`, all 24 Jest suites (278 tests), and the official `npm run test:api:check` against the 56-request collection (29 expected refusals; every test/pre-request script parses). The full Newman API run is still unverified and requires a configured local API/Redis environment:
 
 ```bash
 npm ci

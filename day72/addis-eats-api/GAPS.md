@@ -9,7 +9,7 @@ The following Day 72 build items are implemented in the Day 72 snapshot and have
 - Order transitions: centralized transition table and 25 pairwise unit cases. Five status-to-status pairs pass; creation into PENDING is a separate lifecycle event.
 - Existing Day 70 guarantees retained and asserted: nested restaurant menu `Page<T>`, order-time price/name snapshots, whole-santim values and consistent paginated collection envelopes.
 
-**Verification caveat:** the Postman JSON and every test/pre-request script were structurally parsed; all 56 requests have tests, 29 are marked expected refusals, and no JWT-like token or non-empty secret was found in the example environments. The actual `npm run build`, `npm test`, official `npm run test:api:check` and full Newman run have not been executed in this environment. Do not report a green runtime suite until those commands pass in the clean local setup or CI.
+**Verification result:** [CI run #7](https://github.com/tsega-ab1/codeops-portfolio/actions/runs/50019184979) passed `npm ci`, `npm run build`, 24 Jest suites / 278 tests, and the official `npm run test:api:check`. The checker reports 56 requests, 29 expected refusals and valid test/pre-request scripts. The full Newman API run has not been executed; it still requires local Redis, configured environment values, the local API and Newman. Do not report the full API collection as green until that run passes.
 
 ---
 

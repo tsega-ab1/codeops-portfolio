@@ -15,7 +15,7 @@
 - Added `POST /api/v1/auth/logout`. It clears the user's single stored refresh-token hash; refresh is revoked across devices, while already-issued access tokens remain valid until expiry (normally no more than 15 minutes).
 - Extracted the order state transition table into `orders/order.transitions.ts` and added table-driven tests for all 25 source/target pairs.
 - The nested restaurant-menu route, server-side unit-price snapshots, common `Page<T>` shape and santim-valued money were already present in the Day 70 implementation. Day 72 adds regression assertions rather than duplicate implementations.
-- The updated OpenAPI snapshot contains 24 HTTP operations. The Postman collection contains 56 requests and was statically inspected for JSON validity, test coverage, refusal ratio and script syntax. Runtime build, Jest and Newman results remain unverified until executed in the local project or CI.
+- The updated OpenAPI snapshot contains 24 HTTP operations. The Day 72 CI run [#7](https://github.com/tsega-ab1/codeops-portfolio/actions/runs/50019184979) passed `npm ci`, `npm run build`, 24 Jest suites (278 tests) and `npm run test:api:check` (56 requests, 29 expected refusals, all test/pre-request scripts parse). The full Newman API run remains unverified because it requires the configured local API, Redis and Postman environment.
 
 ## 1. Purpose and scope
 
