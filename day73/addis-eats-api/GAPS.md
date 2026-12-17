@@ -10,7 +10,7 @@ The following Day 72–73 implementation items are complete and verified in Day 
 - Security attacks 1–13 passed, including cross-restaurant dish edit, PATCH mass assignment and 200-parent menu enumeration (four 200 responses, 196 clean 404s, zero 500s).
 - Dish live updates reach only the authenticated owning restaurant's Socket.IO room. CI connected Yod and a separate staff account simultaneously, changed and restored dish 1, and proved the staff socket received no dish.updated event.
 - Order status changes are published to authorized realtime rooms and enqueue a BullMQ status-email job through a separate listener/worker path.
-- CI run #6 passed build, 26 Jest suites / 290 tests, Postman structural checks, the authorization matrix, security attacks, the live two-client socket test and full Newman: 62 requests, 66 assertions, zero failures.
+- CI run #10 passed build, 26 Jest suites / 290 tests, Postman structural checks, the authorization matrix, security attacks, the live two-client socket test and full Newman: 62 requests, 66 assertions, zero failures.
 
 
 ### Day 74 verification status
