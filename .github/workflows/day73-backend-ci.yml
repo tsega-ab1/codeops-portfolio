@@ -43,9 +43,9 @@ jobs:
       AI_DRIVER: fake
       REDIS_URL: redis://127.0.0.1:6379
       THROTTLE_LIMIT: 600
-      # The Postman collection runs five setup logins before six intentional bad logins.
-      # Matrix login calls are separate but share this main API process.
-      THROTTLE_STRICT_LIMIT: 16
+      # The authorization matrix (4), correlation trace (1), socket demo (2) and Newman setup (5) share this API process.
+      # Allow five intentional bad logins to return 401; the sixth must be 429.
+      THROTTLE_STRICT_LIMIT: 17
       THROTTLE_REGISTER_LIMIT: 10000
 
     steps:
@@ -91,7 +91,7 @@ jobs:
           AI_DRIVER=fake
           REDIS_URL=redis://127.0.0.1:6379
           THROTTLE_LIMIT=600
-          THROTTLE_STRICT_LIMIT=16
+          THROTTLE_STRICT_LIMIT=17
           THROTTLE_REGISTER_LIMIT=10000
           EOF
 
