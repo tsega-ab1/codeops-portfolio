@@ -6,7 +6,7 @@
 - [ ] Local Redis is reachable; no Docker prerequisite is assumed.
 - [ ] `npm ci` and `npm run build` pass from the Day 73 folder.
 - [ ] `npm run export:openapi` produces no diff against committed `openapi.json`.
-- [ ] All 24 HTTP operations are represented with route tags, request/response schemas, examples and documented refusal cases.
+- [ ] All 27 HTTP operations are represented with route tags, request/response schemas, examples and documented refusal cases.
 - [ ] `/docs` can be used with the Bearer Authorize control.
 
 ## Logs and privacy
