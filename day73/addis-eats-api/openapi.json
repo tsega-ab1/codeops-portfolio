@@ -2122,7 +2122,8 @@
                 "ACCOUNT",
                 "OTHER"
               ],
-              "type": "string"
+              "type": "string",
+              "example": "PAYMENT"
             }
           },
           {
@@ -2135,7 +2136,8 @@
                 "LOW",
                 "HIGH"
               ],
-              "type": "string"
+              "type": "string",
+              "example": "HIGH"
             }
           },
           {
@@ -2960,7 +2962,8 @@
             "type": "string",
             "description": "What the customer wants to say, in English or Amharic. At most 1000 characters: every character is a token we pay for.",
             "minLength": 3,
-            "maxLength": 1000
+            "maxLength": 1000,
+            "example": "My food never arrived"
           }
         },
         "required": [
