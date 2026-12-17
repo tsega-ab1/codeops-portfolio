@@ -1,0 +1,22 @@
+[
+  { "text": "My food never arrived", "expect": { "category": "DELIVERY_FAILURE", "urgency": "HIGH" } },
+  { "text": "The doro wat was cold", "expect": { "category": "FOOD_QUALITY" } },
+  { "text": "TeleBirr took the money twice", "expect": { "category": "PAYMENT", "urgency": "HIGH" } },
+  { "text": "how do I change my phone number", "expect": { "category": "ACCOUNT" } },
+  { "text": "የኔ ምግብ አልደረሰም", "expect": { "category": "DELIVERY_FAILURE" } },
+  { "text": "ቀዝቃዛ ምግብ ነበር", "expect": { "category": "FOOD_QUALITY" } },
+  { "text": "ሁለት ጊዜ ብር ተቆረጠብኝ", "expect": { "category": "PAYMENT", "urgency": "HIGH" } },
+  { "text": "የይለፍ ቃሌን ረሳሁ", "expect": { "category": "ACCOUNT" } },
+  { "text": "ትእዛዜ ዘገየ", "expect": { "category": "DELIVERY_FAILURE" } },
+  { "text": "I was charged for a dish I never got", "expect": { "category": "PAYMENT", "urgency": "HIGH" } },
+  { "text": "The courier delivered to the wrong building", "expect": { "category": "DELIVERY_FAILURE" } },
+  { "text": "The injera was stale and the stew was burnt", "expect": { "category": "FOOD_QUALITY" } },
+  { "text": "I can't log in to my account", "expect": { "category": "ACCOUNT" } },
+  { "text": "Is the restaurant open on Sundays?", "expect": { "category": "OTHER", "urgency": "LOW" } },
+  { "text": "Thank you, the food was great", "expect": { "category": "OTHER", "urgency": "LOW" } },
+  { "text": "My order is still waiting, two hours now", "expect": { "category": "DELIVERY_FAILURE", "urgency": "HIGH" } },
+  { "text": "I want a refund", "expect": { "category": "PAYMENT", "urgency": "HIGH" } },
+  { "text": "I got the wrong order, someone else's food", "expect": { "category": "FOOD_QUALITY" } },
+  { "text": "Please stop sending me notifications at night", "expect": { "category": "ACCOUNT" } },
+  { "text": "I think I was sick after eating the tibs", "expect": { "category": "FOOD_QUALITY", "urgency": "HIGH" } }
+]
