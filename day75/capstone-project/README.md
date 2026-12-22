@@ -1,6 +1,8 @@
-# Addis Eats API
+# Addis Eats Capstone API
 
-A NestJS backend for the Addis Eats food-ordering platform. This is the cleaned Day 75 capstone copy of the cumulative Day 73 application; the original Day 73 project remains unchanged.
+**Day 75 — Backend Capstone Project**
+
+A NestJS backend for the Addis Eats food-ordering platform. This is the final cleaned capstone project copy, based on the cumulative Day 73 application. The original Day 73 project remains unchanged.
 
 ## What the API includes
 

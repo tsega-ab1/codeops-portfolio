@@ -4,7 +4,7 @@
 
 ## Before the assessor arrives
 
-From `day75/addis-eats-api`:
+From `day75/capstone-project`:
 
 ```bash
 npm ci
