@@ -1,0 +1,20 @@
+# Dependencies and generated output
+node_modules/
+dist/
+coverage/
+
+# Local configuration and runtime data
+.env
+*.log
+uploads/
+tmp/
+
+# Local Postman credentials (keep the .example templates)
+postman/*.postman_environment.json
+
+# Generated report exports; commit Markdown reports and screenshots
+reports/*.html
+reports/*.xml
+
+# Editor / operating-system noise
+.DS_Store
