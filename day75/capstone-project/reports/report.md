@@ -17,7 +17,7 @@ The Backend Assessment Postman collection was run against the local Addis Eats A
 | Requests executed | 38 |
 | Passed | 38 |
 | Failed | 0 |
-| Skipped | 0 |
+| Skipped | Not separately reported |
 | Overall result | **PASS** |
 
 A passing result means the request produced the response or behaviour expected by its test. Some assessment requests intentionally exercise invalid input, access-control refusals, security protections, and unavailable resources; those expected rejections count as successful tests.
