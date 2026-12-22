@@ -13,7 +13,7 @@ Base URL: http://127.0.0.1:3000/api/v1
 - Order status changes carry the previous and next status. The gateway publishes to authorized order rooms; a separate notification listener enqueues an idempotent BullMQ status-email job. The request handler does not await email delivery.
 - Logout and image replacement emit no unnecessary live event or notification. Dish price changes are restaurant-only; customers do not receive menu-change broadcasts.
 
-Read DESIGN.md for the architecture and endpoint inventory, day73-checklist.md for the Day 73 acceptance record, demo.md for the Day 75 demonstration, day74-checklist.md for Day 74 readiness, GAPS.md for accepted limitations, and SECURITY.md for the dated security history.
+Read DESIGN.md for the architecture and endpoint inventory, [docs/day74-closure-record.md](docs/day74-closure-record.md) for completed design closure evidence, day73-checklist.md for the Day 73 acceptance record, demo.md for the Day 74 assessment demonstration, day74-checklist.md for Day 74 readiness, GAPS.md for accepted limitations, and SECURITY.md for the dated security history.
 
 ## Day 73 verification baseline — CI run #10
 
@@ -449,7 +449,7 @@ This is the cumulative Day 72–74 backend snapshot. Earlier day folders remain 
 From the repository root:
 
 ```bash
-cd day73/addis-eats-api
+cd day74/addis-eats-api
 npm ci
 cp .env.example .env
 ```
@@ -481,7 +481,7 @@ Base URL: `http://127.0.0.1:3000/api/v1`. Swagger: `http://127.0.0.1:3000/docs` 
 
 ### Verify
 
-From a second terminal in `day73/addis-eats-api`, export the local environment:
+From a second terminal in `day74/addis-eats-api`, export the local environment:
 
 ```bash
 set -a
