@@ -98,6 +98,7 @@ Additional scripts are available in `scripts/` for authorization, integration, q
 - [SECURITY.md](./SECURITY.md) — security controls and verification history.
 - [AUDIT.md](./AUDIT.md) — API and authorization audit notes.
 - [API standard](./docs/api-standard.md) and [module graph](./docs/architecture/module-graph.md).
+- [Shell script guide](./SHELL-SCRIPTS.md) — what each `.sh` script does, how to run it, and its safety considerations.
 
 ## Configuration and repository hygiene
 
