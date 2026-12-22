@@ -1,10 +1,10 @@
-# Day 74 / Day 75 — Addis Eats assessment demonstration
+# Day 74 — Addis Eats assessment demonstration
 
 **Target duration:** 8–10 minutes. The command sequence below is a rehearsal script, not evidence that a human rehearsal has been completed. Run it twice with a stopwatch; record both times in `day74-checklist.md`.
 
 ## Before the assessor arrives
 
-From `day73/addis-eats-api`:
+From `day74/addis-eats-api`:
 
 ```bash
 npm ci
@@ -86,7 +86,7 @@ Use a seeded restaurant-role token (not Almaz’s customer token) for a successf
 
 ## Fallback if the live API will not start
 
-Do not debug indefinitely in front of the assessor. Open the repository root, show the Day 73 CI run, the committed OpenAPI document, `DESIGN.md`, `GAPS.md`, and the latest security record. Explain which runtime step failed and how you would isolate it.
+Do not debug indefinitely in front of the assessor. Open the repository root, show the successful [Day 74 CI run #69](https://github.com/tsega-ab1/codeops-portfolio/actions/runs/50049122097), the committed OpenAPI document, `DESIGN.md`, `GAPS.md`, and the latest security record. Explain which runtime step failed and how you would isolate it.
 
 ## Six assessment questions
 
