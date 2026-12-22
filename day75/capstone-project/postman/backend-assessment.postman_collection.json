@@ -1,0 +1,1861 @@
+{
+  "info": {
+    "_postman_id": "0f9db42a-44d7-4178-b6e7-4a536543b1c5",
+    "name": "Backend Assessment",
+    "description": "Assessment-focused Addis Eats API collection generated from the verified Day 73 project collection and controller routes.\n\nBase API: http://127.0.0.1:3000/api/v1\nSwagger: http://127.0.0.1:3000/docs\n\nRun requests in order where IDs are captured. Set seedPassword in the separate local environment. Rate-limit and registration tests are intentionally stateful; read their request descriptions before sending.\n\nReal-time room authorization is demonstrated by: node scripts/dish-room-demo.mjs",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 - Authentication",
+      "description": "Register, authenticate, inspect the current identity, rotate refresh tokens, and log out. Set the seedPassword secret in the local environment before running.",
+      "item": [
+        {
+          "name": "Register Customer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/register",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Creates a new customer account. Run once per hour-window: registration is limited to 3 attempts per address per hour. A unique assessment email is generated automatically.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{newCustomerEmail}}\",\n  \"password\": {{seedPasswordJson}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const password = pm.environment.get('seedPassword');",
+                  "if (!password) throw new Error('Set the seedPassword secret first.');",
+                  "pm.variables.set('seedPasswordJson', JSON.stringify(password));",
+                  "pm.environment.set('newCustomerEmail', 'assessment-' + Date.now() + '@example.et');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('registration creates a customer (201)', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.email).to.eql(pm.environment.get('newCustomerEmail'));",
+                  "pm.expect(body.roles).to.include('customer');",
+                  "pm.expect(body).not.to.have.property('password');",
+                  "pm.environment.set('registeredCustomerId', String(body.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login - Almaz",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{customerEmail}}\",\n  \"password\": {{seedPasswordJson}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Expected: 200. Saves Almaz accessToken and refreshToken for the rest of the collection."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const password = pm.environment.get('seedPassword');",
+                  "if (!password) throw new Error('Set the seedPassword secret in Backend Assessment - Local first.');",
+                  "pm.variables.set('seedPasswordJson', JSON.stringify(password));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"customer login succeeds\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "",
+                  "",
+                  "pm.expect(body.accessToken).to.be.a(\"string\").and.not.empty;",
+                  "",
+                  "",
+                  "pm.expect(body.refreshToken).to.be.a(\"string\").and.not.empty;",
+                  "",
+                  "",
+                  "pm.environment.set(\"accessToken\", body.accessToken);",
+                  "",
+                  "",
+                  "pm.environment.set(\"refreshToken\", body.refreshToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Current User",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/auth/me",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Expected: 200."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"customer profile matches login identity\", () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().email).to.eql(pm.environment.get(\"customerEmail\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh Token - Rotate Token Pair",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/refresh",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Expected: 200. Refresh-token rotation invalidates the old refresh token and returns a new access/refresh pair.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('previousRefreshToken', pm.environment.get('refreshToken') || '');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('refresh succeeds (200)', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.accessToken).to.be.a('string').and.not.empty;",
+                  "pm.expect(body.refreshToken).to.be.a('string').and.not.empty;",
+                  "pm.expect(body.refreshToken).not.to.eql(pm.variables.get('previousRefreshToken'));",
+                  "pm.environment.set('accessToken', body.accessToken);",
+                  "pm.environment.set('refreshToken', body.refreshToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout - Almaz",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/auth/logout",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Expected: 204. Revoke the current refresh token; this access token remains valid until expiry."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"logout succeeds with an empty 204 response\", () => pm.response.to.have.status(204));",
+                  "pm.expect(pm.response.text()).to.eql(\"\");"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Restaurants & Menu",
+      "description": "Public restaurant and dish discovery. The list requests capture IDs into environment variables for later requests.",
+      "item": [
+        {
+          "name": "List Restaurants",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/restaurants?limit=50&offset=0",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Expected: 200. Captures both open and closed restaurant IDs from the response."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"restaurant page has the Page envelope\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "",
+                  "",
+                  "pm.expect(body.items).to.be.an(\"array\").that.is.not.empty;",
+                  "",
+                  "",
+                  "const open = body.items.find(item => item.isOpen === true);",
+                  "",
+                  "",
+                  "const closed = body.items.find(item => item.isOpen === false);",
+                  "",
+                  "",
+                  "pm.expect(open, \"an open seeded restaurant\").to.exist;",
+                  "",
+                  "",
+                  "pm.expect(closed, \"a closed seeded restaurant\").to.exist;",
+                  "",
+                  "",
+                  "pm.environment.set(\"restaurantId\", String(open.id));",
+                  "",
+                  "",
+                  "pm.environment.set(\"closedRestaurantId\", String(closed.id));",
+                  "",
+                  "pm.expect(body.total).to.be.a(\"number\");",
+                  "pm.expect(body.limit).to.be.a(\"number\");",
+                  "pm.expect(body.offset).to.be.a(\"number\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Restaurant by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/restaurants/{{restaurantId}}",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Expected: 200 for the restaurant discovered above."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"restaurant detail matches captured ID\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "",
+                  "",
+                  "pm.expect(String(body.id)).to.eql(pm.environment.get(\"restaurantId\"));",
+                  "",
+                  "",
+                  "pm.expect(body.isOpen).to.eql(true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Dishes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/dishes?limit=50&offset=0",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Expected: 200. Captures one dish from this menu and one from a different menu."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"dish list provides dynamic IDs\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "",
+                  "",
+                  "pm.expect(body.items).to.be.an(\"array\").that.is.not.empty;",
+                  "",
+                  "",
+                  "const restaurantId = Number(pm.environment.get(\"restaurantId\"));",
+                  "",
+                  "",
+                  "const ownDish = body.items.find(item => Number(item.restaurantId) === restaurantId);",
+                  "",
+                  "",
+                  "const otherDish = body.items.find(item => Number(item.restaurantId) !== restaurantId);",
+                  "",
+                  "",
+                  "pm.expect(ownDish, \"a dish on the selected restaurant\").to.exist;",
+                  "",
+                  "",
+                  "pm.expect(otherDish, \"a dish on another restaurant\").to.exist;",
+                  "",
+                  "",
+                  "pm.environment.set(\"dishId\", String(ownDish.id));",
+                  "",
+                  "",
+                  "pm.environment.set(\"otherMenuDishId\", String(otherDish.id));",
+                  "",
+                  "pm.expect(body.total).to.be.a(\"number\");",
+                  "pm.expect(body.limit).to.be.a(\"number\");",
+                  "pm.expect(body.offset).to.be.a(\"number\");",
+                  "body.items.forEach(item => pm.expect(Number.isInteger(item.priceSantim), `dish ${item.id} priceSantim`).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Dish by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/dishes/{{dishId}}",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Expected: 200 for the dish discovered from the dishes list."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"dish detail matches captured ID\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "",
+                  "",
+                  "pm.expect(String(body.id)).to.eql(pm.environment.get(\"dishId\"));",
+                  "",
+                  "pm.expect(Number.isInteger(body.priceSantim)).to.eql(true);",
+                  "pm.expect(body).not.to.have.property(\"price\");",
+                  "pm.environment.set(\"dishPriceBeforeUpdate\", String(body.priceSantim));",
+                  "pm.environment.set(\"dishNameBeforeUpdate\", body.name);",
+                  "pm.environment.set(\"dishRestaurantBeforeUpdate\", String(body.restaurantId));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Restaurant Menu",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/restaurants/{{restaurantId}}/dishes?limit=50&offset=0",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Expected: 200 and a Page envelope."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"restaurant menu contains captured dish\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "",
+                  "",
+                  "pm.expect(body.items).to.be.an(\"array\");",
+                  "",
+                  "",
+                  "pm.expect(body.items.some(item => String(item.id) === pm.environment.get(\"dishId\"))).to.eql(true);",
+                  "",
+                  "pm.expect(body.total).to.be.a(\"number\");",
+                  "pm.expect(body.limit).to.be.a(\"number\");",
+                  "pm.expect(body.offset).to.be.a(\"number\");"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Orders",
+      "description": "Customer order flow, ownership privacy, status transition, and cancellation. Run in order so orderId and protectedOrderId are created first.",
+      "item": [
+        {
+          "name": "Create Order - Almaz",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer\": \"Postman Almaz\",\n  \"area\": \"Bole\",\n  \"restaurantId\": {{restaurantId}},\n  \"paymentMethod\": \"CASH\",\n  \"lines\": [{ \"dishId\": {{dishId}}, \"quantity\": 1 }]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Expected: 201. Saves the generated order ID."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"order is created with server-calculated total\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "",
+                  "",
+                  "pm.expect(body.id).to.be.a(\"number\");",
+                  "",
+                  "",
+                  "pm.expect(body.status).to.eql(\"PENDING\");",
+                  "",
+                  "",
+                  "pm.expect(body.totalSantim).to.be.a(\"number\").and.above(0);",
+                  "",
+                  "",
+                  "pm.environment.set(\"orderId\", String(body.id));",
+                  "",
+                  "",
+                  "pm.test(\"created order has Location header\", () => pm.expect(pm.response.headers.has(\"location\")).to.be.true);",
+                  "",
+                  "pm.expect(Number.isInteger(body.totalSantim)).to.eql(true);",
+                  "pm.expect(body.dishes).to.be.an(\"array\").that.is.not.empty;",
+                  "body.dishes.forEach(item => pm.expect(Number.isInteger(item.priceSantim)).to.eql(true));",
+                  "pm.environment.set(\"orderTotalBeforePriceChange\", String(body.totalSantim));",
+                  "pm.environment.set(\"orderDishNameBeforePriceChange\", body.dishes[0].name);",
+                  "pm.environment.set(\"orderDishPriceBeforePriceChange\", String(body.dishes[0].priceSantim));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Own Order - Almaz",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/orders/{{orderId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Expected: 200. Uses the ID captured from Place an order."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"customer can read their own order\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "",
+                  "",
+                  "pm.expect(String(body.id)).to.eql(pm.environment.get(\"orderId\"));",
+                  "",
+                  "",
+                  "pm.expect(body.status).to.eql(\"PENDING\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List My Orders - Almaz",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/orders?limit=50&offset=0",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Expected: 200 and a Page envelope."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"order list contains the new order\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "",
+                  "",
+                  "pm.expect(body.items).to.be.an(\"array\");",
+                  "",
+                  "",
+                  "pm.expect(body.total).to.be.a(\"number\");",
+                  "",
+                  "",
+                  "pm.expect(body.items.some(item => String(item.id) === pm.environment.get(\"orderId\"))).to.eql(true);",
+                  "",
+                  "pm.expect(body.total).to.be.a(\"number\");",
+                  "pm.expect(body.limit).to.be.a(\"number\");",
+                  "pm.expect(body.offset).to.be.a(\"number\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Other Customer's Order - Dawit [expected 404]",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/orders/{{orderId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{secondCustomerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "[expected refusal] Day 62 BOLA protection: another customer's order is indistinguishable from a missing one."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const baseUrl = pm.environment.get('baseUrl');",
+                  "const email = pm.environment.get('secondCustomerEmail');",
+                  "const password = pm.environment.get('seedPassword');",
+                  "if (!baseUrl || !email || !password) throw new Error('Set baseUrl, secondCustomerEmail, and seedPassword in Backend Assessment - Local.');",
+                  "pm.sendRequest({",
+                  "  url: baseUrl + '/auth/login',",
+                  "  method: 'POST',",
+                  "  header: { 'Content-Type': 'application/json' },",
+                  "  body: { mode: 'raw', raw: JSON.stringify({ email, password }) }",
+                  "}, (err, response) => {",
+                  "  if (err) throw new Error('Could not log in as secondCustomerEmail: ' + err);",
+                  "  if (response.code !== 200) throw new Error('Login for secondCustomerEmail returned HTTP ' + response.code);",
+                  "  const tokens = response.json();",
+                  "  pm.environment.set('secondCustomerToken', tokens.accessToken);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"another customer's order is hidden as 404\", () => {",
+                  "  pm.response.to.have.status(404);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(404);",
+                  "  const message = Array.isArray(body.message) ? body.message.join(\" \") : String(body.message);",
+                  "  pm.expect(message.toLowerCase()).not.to.include(\"not yours\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Second Order - Status Test",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer\": \"Postman Almaz Policy\",\n  \"area\": \"Bole\",\n  \"restaurantId\": {{restaurantId}},\n  \"paymentMethod\": \"CASH\",\n  \"lines\": [{ \"dishId\": {{dishId}}, \"quantity\": 1 }]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Expected: 201. Creates a separate order for state-based access checks."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"second policy test order is created\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "",
+                  "",
+                  "pm.expect(body.status).to.eql(\"PENDING\");",
+                  "",
+                  "",
+                  "pm.environment.set(\"protectedOrderId\", String(body.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Order Status - Staff",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/orders/{{protectedOrderId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"PREPARING\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{staffToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Expected: 200. Staff performs a valid state transition for the next check."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const baseUrl = pm.environment.get('baseUrl');",
+                  "const email = pm.environment.get('staffEmail');",
+                  "const password = pm.environment.get('seedPassword');",
+                  "if (!baseUrl || !email || !password) throw new Error('Set baseUrl, staffEmail, and seedPassword in Backend Assessment - Local.');",
+                  "pm.sendRequest({",
+                  "  url: baseUrl + '/auth/login',",
+                  "  method: 'POST',",
+                  "  header: { 'Content-Type': 'application/json' },",
+                  "  body: { mode: 'raw', raw: JSON.stringify({ email, password }) }",
+                  "}, (err, response) => {",
+                  "  if (err) throw new Error('Could not log in as staffEmail: ' + err);",
+                  "  if (response.code !== 200) throw new Error('Login for staffEmail returned HTTP ' + response.code);",
+                  "  const tokens = response.json();",
+                  "  pm.environment.set('staffToken', tokens.accessToken);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"staff status change succeeds\", () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().status).to.eql(\"PREPARING\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel Order - Almaz",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/orders/{{orderId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Expected: 204. The actual Day 62 policy permits an owner to cancel while PENDING."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"owner can cancel own pending order\", () => pm.response.to.have.status(204));",
+                  "pm.expect(pm.response.text()).to.eql(\"\");"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 - Role-Based Access Control",
+      "description": "Exercises customer, staff, courier, restaurant, and unauthenticated behavior. Role-specific requests log in automatically using the local environment email/password values.",
+      "item": [
+        {
+          "name": "Customer Access - Own Profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/auth/me",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Expected: 200."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"customer profile matches login identity\", () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().email).to.eql(pm.environment.get(\"customerEmail\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Staff Access - Restaurant Orders",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/restaurants/{{restaurantId}}/orders?limit=50&offset=0",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{staffToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Expected: 200 for staff, using the discovered restaurant ID."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const baseUrl = pm.environment.get('baseUrl');",
+                  "const email = pm.environment.get('staffEmail');",
+                  "const password = pm.environment.get('seedPassword');",
+                  "if (!baseUrl || !email || !password) throw new Error('Set baseUrl, staffEmail, and seedPassword in Backend Assessment - Local.');",
+                  "pm.sendRequest({",
+                  "  url: baseUrl + '/auth/login',",
+                  "  method: 'POST',",
+                  "  header: { 'Content-Type': 'application/json' },",
+                  "  body: { mode: 'raw', raw: JSON.stringify({ email, password }) }",
+                  "}, (err, response) => {",
+                  "  if (err) throw new Error('Could not log in as staffEmail: ' + err);",
+                  "  if (response.code !== 200) throw new Error('Login for staffEmail returned HTTP ' + response.code);",
+                  "  const tokens = response.json();",
+                  "  pm.environment.set('staffToken', tokens.accessToken);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"staff receives a restaurant order page\", () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().items).to.be.an(\"array\");",
+                  "",
+                  "pm.expect(pm.response.json().total).to.be.a(\"number\");",
+                  "pm.expect(pm.response.json().limit).to.be.a(\"number\");",
+                  "pm.expect(pm.response.json().offset).to.be.a(\"number\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Courier Access - Cannot Place Customer Order [expected 403]",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/orders",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{courierToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "[expected refusal] Only customer and staff roles may create orders.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer\": \"Day 73 Postman\",\n  \"area\": \"Bole\",\n  \"restaurantId\": 1,\n  \"paymentMethod\": \"CASH\",\n  \"lines\": [{ \"dishId\": 1, \"quantity\": 1 }]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const baseUrl = pm.environment.get('baseUrl');",
+                  "const email = pm.environment.get('courierEmail');",
+                  "const password = pm.environment.get('seedPassword');",
+                  "if (!baseUrl || !email || !password) throw new Error('Set baseUrl, courierEmail, and seedPassword in Backend Assessment - Local.');",
+                  "pm.sendRequest({",
+                  "  url: baseUrl + '/auth/login',",
+                  "  method: 'POST',",
+                  "  header: { 'Content-Type': 'application/json' },",
+                  "  body: { mode: 'raw', raw: JSON.stringify({ email, password }) }",
+                  "}, (err, response) => {",
+                  "  if (err) throw new Error('Could not log in as courierEmail: ' + err);",
+                  "  if (response.code !== 200) throw new Error('Login for courierEmail returned HTTP ' + response.code);",
+                  "  const tokens = response.json();",
+                  "  pm.environment.set('courierToken', tokens.accessToken);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"courier cannot create a customer order\", () => {",
+                  "  pm.response.to.have.status(403);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Restaurant Access - Update Own Dish",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/dishes/{{yodDishId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{restaurantToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Expected: 200. Logs in as the seeded Yod restaurant and updates its own seeded dish without changing its value.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Doro Wat\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const baseUrl = pm.environment.get('baseUrl');",
+                  "const email = pm.environment.get('restaurantEmail');",
+                  "const password = pm.environment.get('seedPassword');",
+                  "if (!baseUrl || !email || !password) throw new Error('Set baseUrl, restaurantEmail, and seedPassword in Backend Assessment - Local.');",
+                  "pm.sendRequest({",
+                  "  url: baseUrl + '/auth/login',",
+                  "  method: 'POST',",
+                  "  header: { 'Content-Type': 'application/json' },",
+                  "  body: { mode: 'raw', raw: JSON.stringify({ email, password }) }",
+                  "}, (err, response) => {",
+                  "  if (err) throw new Error('Could not log in as restaurantEmail: ' + err);",
+                  "  if (response.code !== 200) throw new Error('Login for restaurantEmail returned HTTP ' + response.code);",
+                  "  const tokens = response.json();",
+                  "  pm.environment.set('restaurantToken', tokens.accessToken);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('owning restaurant can update its own dish (200)', () => pm.response.to.have.status(200));",
+                  "pm.expect(Number(pm.response.json().restaurantId)).to.eql(1);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unauthorized Access - Missing Bearer Token [expected 401]",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/auth/me",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "[expected refusal] Missing credentials must be refused by the global JWT guard."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"missing bearer token returns standard 401\", () => {",
+                  "  pm.response.to.have.status(401);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 - Security & Validation",
+      "description": "Validation and security refusals. Registration attempts are rate-limited to 3/hour. Run the Rate Limiting request last; it intentionally locks login for the configured window.",
+      "item": [
+        {
+          "name": "Invalid Login - Wrong Password [expected 401]",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Expected: 401. Uses a deliberately incorrect password. Avoid repeatedly sending this request because login attempts are rate-limited.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{customerEmail}}\",\n  \"password\": \"Definitely-Wrong-Assessment-Password-2026!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('wrong credentials return 401', () => pm.response.to.have.status(401));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.statusCode).to.eql(401);",
+                  "pm.expect(body).not.to.have.property('stack');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invalid Registration - Malformed Email [expected 400]",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/register",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Expected: 400. This consumes one registration attempt; the route is limited to 3 attempts per address per hour.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"not-an-email\",\n  \"password\": \"AssessmentPassword123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('malformed registration is rejected (400)', () => pm.response.to.have.status(400));",
+                  "pm.expect(pm.response.json().statusCode).to.eql(400);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invalid Order Payload - Client Cannot Set totalSantim [expected 400]",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer\": \"Postman Invalid Total\",\n  \"area\": \"Bole\",\n  \"restaurantId\": {{restaurantId}},\n  \"paymentMethod\": \"CASH\",\n  \"totalSantim\": 1,\n  \"lines\": [{ \"dishId\": {{dishId}}, \"quantity\": 1 }]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "[expected refusal] The server calculates totals; totalSantim is not a writable request field."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"client-supplied total is rejected as 400\", () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unknown Fields - Client Cannot Assign staff Role [expected 400]",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"assessment-role-{{$timestamp}}@example.et\",\n  \"password\": {{seedPasswordJson}},\n  \"roles\": [\"staff\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "[expected refusal] Strict DTO validation rejects the undeclared roles property."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const password = pm.environment.get('seedPassword');",
+                  "if (!password) throw new Error('Set the seedPassword secret in Backend Assessment - Local first.');",
+                  "pm.variables.set('seedPasswordJson', JSON.stringify(password));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"client-supplied roles are rejected as 400\", () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"statusCode\", \"message\", \"path\", \"timestamp\", \"requestId\");",
+                  "  pm.expect(body.statusCode).to.eql(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rate Limiting - Repeated Failed Logins [expected 429]",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "ONE-SHOT DEMONSTRATION. The pre-request script sends 11 failed logins, then this request should receive 429. This intentionally rate-limits login from this address for the configured window (normally 15 minutes). Run last and do not include in routine collection runs.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{customerEmail}}\",\n  \"password\": \"Deliberately-Wrong-Rate-Limit-Test!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const baseUrl = pm.environment.get('baseUrl');",
+                  "const email = pm.environment.get('customerEmail');",
+                  "const wrongPassword = 'Deliberately-Wrong-Rate-Limit-Test!';",
+                  "const request = {",
+                  "  url: baseUrl + '/auth/login',",
+                  "  method: 'POST',",
+                  "  header: { 'Content-Type': 'application/json' },",
+                  "  body: { mode: 'raw', raw: JSON.stringify({ email, password: wrongPassword }) }",
+                  "};",
+                  "let attempts = 0;",
+                  "function sendNext() {",
+                  "  if (attempts >= 11) return;",
+                  "  attempts += 1;",
+                  "  pm.sendRequest(request, (err) => {",
+                  "    if (err) console.warn('Rate-limit priming request ' + attempts + ' failed:', err);",
+                  "    sendNext();",
+                  "  });",
+                  "}",
+                  "sendNext();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('repeated failed logins are rate-limited (429)', () => pm.response.to.have.status(429));",
+                  "pm.expect(pm.response.headers.has('Retry-After')).to.be.true;"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Oversized JSON Body - 5 MB [expected 413]",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"padding\":\"placeholder replaced by pre-request script\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "[expected refusal] Replaces the placeholder with a 5 MB body; the local body parser should return 413."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.body.update(JSON.stringify({ padding: \"x\".repeat(5 * 1024 * 1024) }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"oversized body is rejected as 413\", () => pm.response.to.have.status(413));",
+                  "pm.test(\"oversized body does not disclose stack trace\", () => pm.expect(pm.response.text().toLowerCase()).not.to.include(\"stack trace\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 - File Uploads",
+      "description": "Requires the generated fixture files in postman/fixtures. If Postman does not retain the imported file paths, reselect the indicated files in each form-data request.",
+      "item": [
+        {
+          "name": "Upload Valid Dish Image",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/dishes/{{yodDishId}}/image",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{restaurantToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Expected: 201. Uses a generated 1×1 PNG fixture and the seeded Yod restaurant token. The file field must be named file.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "/home/tsega/codeops-portfolio-fresh/day73/addis-eats-api/postman/fixtures/valid-1x1.png",
+                  "contentType": "image/png"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const baseUrl = pm.environment.get('baseUrl');",
+                  "const email = pm.environment.get('restaurantEmail');",
+                  "const password = pm.environment.get('seedPassword');",
+                  "if (!baseUrl || !email || !password) throw new Error('Set baseUrl, restaurantEmail, and seedPassword in Backend Assessment - Local.');",
+                  "pm.sendRequest({",
+                  "  url: baseUrl + '/auth/login',",
+                  "  method: 'POST',",
+                  "  header: { 'Content-Type': 'application/json' },",
+                  "  body: { mode: 'raw', raw: JSON.stringify({ email, password }) }",
+                  "}, (err, response) => {",
+                  "  if (err) throw new Error('Could not log in as restaurantEmail: ' + err);",
+                  "  if (response.code !== 200) throw new Error('Login for restaurantEmail returned HTTP ' + response.code);",
+                  "  const tokens = response.json();",
+                  "  pm.environment.set('restaurantToken', tokens.accessToken);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('valid PNG upload succeeds (201)', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.imageUrl).to.be.a('string').and.not.empty;",
+                  "pm.expect(body.thumbUrl).to.be.a('string').and.not.empty;"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Upload Invalid Dish Image - PHP Disguised as JPG [expected 422]",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/dishes/{{yodDishId}}/image",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{restaurantToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Expected: 422. Uses a generated PHP text file with a .jpg extension and image/jpeg label; the API rejects it by inspecting its bytes.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "/home/tsega/codeops-portfolio-fresh/day73/addis-eats-api/postman/fixtures/fake-image.jpg",
+                  "contentType": "image/jpeg"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const baseUrl = pm.environment.get('baseUrl');",
+                  "const email = pm.environment.get('restaurantEmail');",
+                  "const password = pm.environment.get('seedPassword');",
+                  "if (!baseUrl || !email || !password) throw new Error('Set baseUrl, restaurantEmail, and seedPassword in Backend Assessment - Local.');",
+                  "pm.sendRequest({",
+                  "  url: baseUrl + '/auth/login',",
+                  "  method: 'POST',",
+                  "  header: { 'Content-Type': 'application/json' },",
+                  "  body: { mode: 'raw', raw: JSON.stringify({ email, password }) }",
+                  "}, (err, response) => {",
+                  "  if (err) throw new Error('Could not log in as restaurantEmail: ' + err);",
+                  "  if (response.code !== 200) throw new Error('Login for restaurantEmail returned HTTP ' + response.code);",
+                  "  const tokens = response.json();",
+                  "  pm.environment.set('restaurantToken', tokens.accessToken);",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('fake image bytes are rejected (422)', () => pm.response.to.have.status(422));",
+                  "pm.expect(pm.response.json().statusCode).to.eql(422);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify Dish Image",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/dishes/{{yodDishId}}",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Expected: 200. Confirms the dish response exposes the processed image and thumbnail URLs after the valid upload."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('dish can be read after upload (200)', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.imageUrl).to.be.a('string').and.not.empty;",
+                  "pm.expect(body.thumbUrl).to.be.a('string').and.not.empty;"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 - Background Jobs & Support",
+      "description": "Submits a support message and checks asynchronous triage. Poll Support Triage is designed for Collection Runner flow control; when sending manually, repeat it until CLASSIFIED or FALLBACK.",
+      "item": [
+        {
+          "name": "Submit Support Message",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/support-messages",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"My Addis Eats delivery is delayed and I need help.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Expected: 201 and PENDING. Saves the generated support message ID."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"support message is accepted before triage finishes\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "",
+                  "",
+                  "pm.expect(body.id).to.be.a(\"number\");",
+                  "",
+                  "",
+                  "pm.expect(body.triageStatus).to.eql(\"PENDING\");",
+                  "",
+                  "",
+                  "pm.environment.set(\"supportMessageId\", String(body.id));",
+                  "",
+                  "",
+                  "pm.environment.set(\"triagePollCount\", \"0\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Poll Support Triage",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/support-messages/{{supportMessageId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Repeats until CLASSIFIED/FALLBACK or eight repeats have been used. Newman adds 250 ms between requests."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"support message lookup succeeds\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(String(body.id)).to.eql(pm.environment.get(\"supportMessageId\"));",
+                  "const count = Number(pm.environment.get(\"triagePollCount\") || \"0\");",
+                  "if (body.triageStatus === \"PENDING\" && count < 8) {",
+                  "  pm.environment.set(\"triagePollCount\", String(count + 1));",
+                  "  pm.execution.setNextRequest(\"Poll Support Triage\");",
+                  "} else {",
+                  "  pm.environment.unset(\"triagePollCount\");",
+                  "  pm.test(\"triage reaches CLASSIFIED or FALLBACK within polling limit\", () => pm.expect([\"CLASSIFIED\", \"FALLBACK\"]).to.include(body.triageStatus));",
+                  "  pm.execution.setNextRequest(\"List My Support Messages\");",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List My Support Messages",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/support-messages?limit=50&offset=0",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Expected: 200. Customers see their own support messages."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"support list includes the created message\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "",
+                  "",
+                  "pm.expect(body.items).to.be.an(\"array\");",
+                  "",
+                  "",
+                  "pm.expect(body.items.some(item => String(item.id) === pm.environment.get(\"supportMessageId\"))).to.eql(true);",
+                  "",
+                  "pm.expect(body.total).to.be.a(\"number\");",
+                  "pm.expect(body.limit).to.be.a(\"number\");",
+                  "pm.expect(body.offset).to.be.a(\"number\");"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08 - Real-Time Events",
+      "description": "Checks the development live page and Socket.IO transport handshake. These are not substitutes for the authorized room test: run `node scripts/dish-room-demo.mjs` in the project terminal.",
+      "item": [
+        {
+          "name": "Open Live Real-Time Test Page",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseOrigin}}/live/",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Expected: 200. Serves the development-only live event test page. The actual room authorization demonstration is `node scripts/dish-room-demo.mjs`."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('development live test page responds (200)', () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.headers.get('Content-Type')).to.include('text/html');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Socket.IO Engine.IO Transport Handshake",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{socketUrl}}?EIO=4&transport=polling&t={{$timestamp}}",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Expected: 200. Checks the Engine.IO polling handshake only; it does NOT authenticate the /orders namespace or join an authorized room. Use `node scripts/dish-room-demo.mjs` to prove room-level authorization."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Socket.IO Engine.IO handshake responds (200)', () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.text().startsWith('0')).to.eql(true);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "09 - Health & System",
+      "description": "Confirms the public health endpoint and generated Swagger documentation.",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Expected: 200. Helmet must not expose X-Powered-By."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"health endpoint is available\", () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().ok).to.eql(true);",
+                  "",
+                  "",
+                  "pm.test(\"server banner is absent\", () => pm.expect(pm.response.headers.has(\"x-powered-by\")).to.be.false);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Open Swagger API Documentation",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/html",
+                "type": "text"
+              }
+            ],
+            "url": "{{docsUrl}}",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Expected: 200. Opens the Swagger UI served at /docs (outside the /api/v1 route prefix)."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Swagger documentation is available (200)', () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.headers.get('Content-Type')).to.include('text/html');"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
