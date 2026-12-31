@@ -93,7 +93,7 @@ function toWhere(criteria: OrderListCriteria): Prisma.OrderWhereInput {
       ? {
           OR: [
             { customerUserId: toBigInt(criteria.visibility.userId, "orders visibility user id") },
-            { courierUserId: BigInt(criteria.visibility.userId) },
+            { courierUserId: toBigInt(criteria.visibility.userId, "orders visibility user id") },
           ],
         }
       : {}),
@@ -187,7 +187,7 @@ export class PrismaOrderRepository implements OrderRepository {
 
   async delete(id: number): Promise<boolean> {
     if (!Number.isSafeInteger(id) || id < 1) return false;
-    const result = await this.prisma.order.deleteMany({ where: { id: BigInt(id) } });
+    const result = await this.prisma.order.deleteMany({ where: { id: toBigInt(id, "orders.id") } });
     return result.count > 0;
   }
 }
