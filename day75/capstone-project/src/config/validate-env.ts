@@ -25,6 +25,9 @@ export function validateEnv(env: Record<string, unknown>): Record<string, unknow
   if (!["postgres:", "postgresql:"].includes(parsedDatabaseUrl.protocol)) {
     throw new Error("DATABASE_URL must use the postgres:// or postgresql:// protocol.");
   }
+  if (parsedDatabaseUrl.searchParams.get("schema") !== "addis_eats") {
+    throw new Error("DATABASE_URL must include ?schema=addis_eats to match the Prisma models and migration history.");
+  }
   const poolMax = Number(env["DATABASE_POOL_MAX"] ?? 10);
   if (!Number.isInteger(poolMax) || poolMax < 1 || poolMax > 50) {
     throw new Error("DATABASE_POOL_MAX must be a whole number from 1 to 50.");
