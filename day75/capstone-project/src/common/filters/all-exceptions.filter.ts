@@ -171,6 +171,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
         return { status: 422, message: field ? `${field} refers to a record that does not exist` : "A related record does not exist" };
       }
       if (e.code === "P2025") return { status: 404, message: "The requested record was not found" };
+      if (e.code === "P2011") return { status: 422, message: "A required database value is missing" };
+      if (e.code === "P2024" || e.code === "P2034" || e.code === "P2037") {
+        return { status: 503, message: "The database is busy or unavailable; retry the request" };
+      }
       if (e.code === "P2004") {
         const field = databaseField(undefined, undefined, e.meta?.database_error);
         return { status: 422, message: field ? `${field} is invalid` : "The submitted data violates a database constraint" };
