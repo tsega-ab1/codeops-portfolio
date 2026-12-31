@@ -65,7 +65,7 @@ const CLIENT_MESSAGES: Readonly<Record<number, string>> = {
 type ErrorRecord = Record<string, unknown>;
 
 function asRecord(value: unknown): ErrorRecord | undefined {
-  return typeof value === "object" && value !== null ? value as ErrorRecord : undefined;
+  return typeof value === "object" && value !== null ? value as unknown as ErrorRecord : undefined;
 }
 
 function postgresDetails(error: unknown): { sqlState?: string; constraint?: string; column?: string } {
@@ -107,10 +107,12 @@ function databaseField(constraint?: string, column?: string, target?: unknown): 
   if (/payment_method/.test(normalized)) return "paymentMethod";
   if (/telebirr_phone|phone/.test(normalized)) return "phone";
   if (/sku/.test(normalized)) return "sku";
-  if (/customer_user_id/.test(normalized)) return "customerId";
-  if (/restaurant_id/.test(normalized)) return "restaurantId";
-  if (/dish_id/.test(normalized)) return "dishId";
+  if (/customer_user_id|customer_fk/.test(normalized)) return "customerId";
+  if (/restaurant_id|restaurant_fk/.test(normalized)) return "restaurantId";
+  if (/dish_id|dish_fk/.test(normalized)) return "dishId";
   if (/quantity/.test(normalized)) return "quantity";
+  if (/customer_name/.test(normalized)) return "customer";
+  if (/total_santim/.test(normalized)) return "totalSantim";
   return undefined;
 }
 
