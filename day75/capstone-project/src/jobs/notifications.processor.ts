@@ -10,8 +10,6 @@ import { ORDER_STATUSES } from "../orders/order.types.js";
 import type { OrderStatus } from "../orders/order.types.js";
 import { logCompleted, logFailed } from "./job-log.js";
 
-// THROWING IS HOW A JOB FAILS: no status codes, no filters. A throw here is retried with backoff; after the last attempt the job
-// stays in the failed set. UnrecoverableError skips the retries: use it only when trying again can never help.
 @Processor(NOTIFICATIONS_QUEUE, { concurrency: 5 })
 export class NotificationsProcessor extends WorkerHost {
   constructor(
@@ -33,13 +31,12 @@ export class NotificationsProcessor extends WorkerHost {
         if (!Number.isInteger(orderId)) throw new UnrecoverableError("order-confirmed needs an integer orderId");
         let order;
         try {
-          order = this.orders.find(orderId); // the payload was an ID: read the order as it is NOW
+          order = await this.orders.find(orderId);
         } catch (error) {
-          // a cancelled order must not get a confirmation, and no number of retries will bring it back
           if (error instanceof OrderNotFoundError) throw new UnrecoverableError(`order ${orderId} no longer exists`);
           throw error;
         }
-        await this.notifications.deliverConfirmation(order, true, requestId); // throws when the send fails: BullMQ retries with backoff
+        await this.notifications.deliverConfirmation(order, true, requestId);
         return;
       }
       case JOB.orderStatusChanged: {
@@ -51,11 +48,9 @@ export class NotificationsProcessor extends WorkerHost {
         }
         let order;
         try {
-          order = this.orders.find(orderId);
+          order = await this.orders.find(orderId);
         } catch (error) {
-          if (error instanceof OrderNotFoundError) {
-            throw new UnrecoverableError(`order ${orderId} no longer exists`);
-          }
+          if (error instanceof OrderNotFoundError) throw new UnrecoverableError(`order ${orderId} no longer exists`);
           throw error;
         }
         await this.notifications.deliverStatusUpdate(order, from, to);
