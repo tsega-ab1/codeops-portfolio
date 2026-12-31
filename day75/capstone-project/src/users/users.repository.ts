@@ -20,6 +20,11 @@ function toSafeNumber(value: bigint, field: string): number {
   return number;
 }
 
+function toBigInt(value: number, field: string): bigint {
+  if (!Number.isSafeInteger(value) || value < 1) throw new Error(`${field} must be a safe positive integer`);
+  return BigInt(value);
+}
+
 function toDomain(row: {
   id: bigint;
   email: string;
@@ -58,7 +63,7 @@ export class PrismaUserRepository implements UserRepository {
   async findById(id: number): Promise<User | undefined> {
     if (!Number.isSafeInteger(id) || id < 1) return undefined;
     const row = await this.prisma.user.findUnique({
-      where: { id: BigInt(id) },
+      where: { id: toBigInt(id, "users.id") },
       include: { roles: { select: { role: true } } },
     });
     return row ? toDomain(row) : undefined;
@@ -70,7 +75,7 @@ export class PrismaUserRepository implements UserRepository {
         data: {
           email: data.email,
           passwordHash: data.passwordHash,
-          restaurantId: data.restaurantId === undefined ? null : BigInt(data.restaurantId),
+          restaurantId: data.restaurantId === undefined ? null : toBigInt(data.restaurantId, "users.restaurant_id"),
           roles: { create: data.roles.map((role) => ({ role })) },
         },
         include: { roles: { select: { role: true } } },
