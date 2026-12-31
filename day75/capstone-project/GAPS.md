@@ -1,6 +1,8 @@
 # Addis Eats API — Accepted Gaps and Assessment Handover
 
-## Current status — Day 74 / 2026-12-17
+## Current status — Day 80 / 2026-12-31
+
+The Day 74 implementation and verification record below is historical. Day 80 now connects the users and orders repositories to PostgreSQL through Prisma; see [docs/database.md](./docs/database.md) for the current setup and boundaries.
 
 The following Day 72–73 implementation items are complete and verified in Day 73 CI. Day 74 adds documentation and observability work without changing the feature scope:
 
@@ -33,7 +35,7 @@ The silent README test by another person and the two timed human rehearsals rema
 
 | Kind | Gap / reason | Next owner |
 |---|---|---|
-| Planned scope | No persistent database yet. Current repositories are in-memory; data disappears on restart. This is the intended Module 5 persistence exercise behind existing repository interfaces. | Module 5 |
+| Planned scope — partially complete | Users and orders now persist through Prisma/PostgreSQL. Restaurant, dish, support/triage and image-metadata repositories remain in-memory; the full homework mini-project is not complete. | Day 80 mini-project |
 | Known limitation | Refresh-token revocation is per user, not per device. There is one stored refresh hash, so logging out on one device logs out all devices. Per-session token storage is a later auth enhancement. | Future auth hardening |
 | Known limitation | Throttler counters are process-local memory. BullMQ uses Redis, but the HTTP throttler does not yet use a shared Redis store. Limits can multiply across multiple API instances. | Module 7 / scaling |
 | Known limitation | A status-change queue insertion failure is logged and does not fail the status update. Unlike the order-confirmation path, no in-process status-email fallback exists; a status email may be missed if Redis is unavailable at transition time. | Reliability follow-up |
@@ -49,11 +51,15 @@ The Day 72–73 code/document divergences have been closed. Section 7 in DESIGN.
 
 These are the five highest-priority gaps at the Day 70 handover. They are deliberately specific; a gap is not closed by a comment or a green unit test.
 
-## 1. No persistent database — P1, Module 5
+## 1. Persistence is partial — P1, Day 80 mini-project
 
-**Missing:** the user, restaurant, dish, order and support repositories are in-memory implementations.  
-**Consequence:** records disappear when the API process restarts; a second worker process cannot share the same application state.  
-**Next action:** replace the repository implementations behind their existing interfaces with persistent adapters. Add migrations and an idempotent seed that upserts by stable keys and can be run twice.
+**Completed:** Prisma/PostgreSQL now backs the user and order repositories. Order creation writes the parent and order lines in one transaction; order list filtering and pagination execute in the database.
+
+**Still missing:** restaurant, dish, support-message, support-triage-audit and image-metadata repositories remain in-memory. Uploaded image bytes continue to use the storage adapter.
+
+**Consequence:** users and orders survive an API restart; catalog edits and support messages do not yet have database durability. Not every endpoint is backed by PostgreSQL.
+
+**Next action:** implement the remaining repositories against the Day 78 schema, preserve the existing HTTP DTOs, add one real-PostgreSQL integration test per endpoint, and verify the unchanged Day 69 Postman collection.
 
 ## 2. Day 69 live API collection — historically open at Day 70, closed by Day 73
 
@@ -81,7 +87,7 @@ These are the five highest-priority gaps at the Day 70 handover. They are delibe
 
 ## Accepted architecture decisions
 
-- Development users and demo records are seeded during application startup because the stores are process-local. A standalone `npm run seed` would seed a process that exits and would not persist anything; it is intentionally not advertised.
+- Development accounts are now inserted idempotently into PostgreSQL during Nest startup: existing accounts and refresh-token hashes are preserved. Restaurant/dish demo records still come from their in-memory repositories. A standalone `npm run seed` is not advertised because the remaining process-local fixtures do not form a durable database seed.
 - The real AI provider, SMTP delivery and object storage are interfaces with local/fake implementations. Production wiring still needs credentials, DNS and infrastructure.
 - The in-process event bus and the current single-process worker arrangement are teaching-stage choices. They are not multi-instance guarantees.
 
