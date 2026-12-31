@@ -172,7 +172,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
       }
       if (e.code === "P2025") return { status: 404, message: "The requested record was not found" };
       if (e.code === "P2004") {
-        return { status: 422, message: "The submitted data violates a database constraint" };
+        const field = databaseField(undefined, undefined, e.meta?.database_error);
+        return { status: 422, message: field ? `${field} is invalid` : "The submitted data violates a database constraint" };
       }
       if (e.code === "P2000") {
         const field = databaseField(undefined, undefined, e.meta?.column_name);
