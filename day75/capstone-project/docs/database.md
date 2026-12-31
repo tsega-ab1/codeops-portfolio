@@ -142,7 +142,7 @@ The rollback test inserts an order with 21 units on one line, deliberately viola
 - TeleBirr values are normalized from the accepted `09xxxxxxxx` input to the database's canonical `+2519xxxxxxxx` form before insert.
 - The order and all line items are written with one interactive `$transaction`. Every write in that callback uses `tx`, not the global Prisma client. Notification queue work starts only after the repository transaction commits.
 - Prisma's schema language does not represent every Day 78 database feature, notably the CHECK constraints and the generated `line_total_santim` expression. Those remain in the baseline SQL. The Prisma field is nullable only to keep it out of create input; PostgreSQL remains authoritative. Preserve custom SQL when adding future migrations, and review the generated migration SQL before applying it.
-- The Prisma error handler maps P2002 to 409, P2003 to 422, P2025 to 404, P2000/P2004 to 422, and structured PostgreSQL SQLSTATE 23505/23503/23502/23514 to the Module 4 five-field error envelope. Serialization/deadlock SQLSTATEs 40001/40P01 return 503 for a client retry.
+- The Prisma error handler maps P2002 to 409, P2003 to 422, P2025 to 404, P2000/P2004/P2011 to 422, and structured PostgreSQL SQLSTATE 23505/23503/23502/23514 to the Module 4 five-field error envelope. Pool timeout/connection overload codes P2024/P2037 and transaction conflict/deadlock P2034 return 503 for a client retry.
 
 ## Scope still open for the homework mini-project
 
