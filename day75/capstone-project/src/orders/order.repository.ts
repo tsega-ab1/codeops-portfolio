@@ -1,17 +1,30 @@
 import { Injectable } from "@nestjs/common";
-import { PrismaService } from "../prisma/prisma.service.js";
 import { Prisma } from "@prisma/client";
+import { PrismaService } from "../prisma/prisma.service.js";
+import { paginate, sortRows } from "../common/page.js";
+import type { Page } from "../common/page.js";
+import type { OrderVisibility } from "../common/policies/order.policy.js";
 import { SEED_ORDERS } from "./orders.seed.js";
-import type { Order } from "./order.types.js";
-import type { Area, OrderStatus, PaymentMethod } from "./order.types.js";
+import type { Area, Order, OrderStatus, PaymentMethod } from "./order.types.js";
 
 // An interface is erased at build time, so the container needs a token.
 export const ORDER_REPOSITORY = "ORDER_REPOSITORY";
 export type NewOrder = Omit<Order, "id">;
 
+export interface OrderListCriteria {
+  visibility: OrderVisibility;
+  restaurantId?: number;
+  status?: OrderStatus[];
+  area?: Area[];
+  sort: string;
+  limit: number;
+  offset: number;
+}
+
 export interface OrderRepository {
   byId(id: number): Promise<Order | undefined>;
   all(): Promise<Order[]>;
+  list(criteria: OrderListCriteria): Promise<Page<Order>>;
   create(order: NewOrder): Promise<Order>;
   save(order: Order): Promise<Order>;
   delete(id: number): Promise<boolean>;
@@ -31,7 +44,6 @@ function normalizeTeleBirrPhone(phone: string | undefined): string | null {
 type PrismaOrderWithItems = Prisma.OrderGetPayload<{ include: { items: true } }>;
 
 function toDomain(row: PrismaOrderWithItems): Order {
-  const items = row.items ?? [];
   return {
     id: toSafeNumber(row.id, "orders.id"),
     customer: row.customerNameSnapshot,
@@ -41,13 +53,49 @@ function toDomain(row: PrismaOrderWithItems): Order {
     status: row.status as OrderStatus,
     restaurantId: toSafeNumber(row.restaurantId, "orders.restaurant_id"),
     paymentMethod: row.paymentMethod as PaymentMethod,
-    dishes: items.flatMap((item) => Array.from({ length: item.quantity }, () => ({
+    dishes: row.items.flatMap((item) => Array.from({ length: item.quantity }, () => ({
       dishId: toSafeNumber(item.dishId, "order_items.dish_id"),
       name: item.dishNameSnapshot,
       priceSantim: toSafeNumber(item.unitSantimSnapshot, "order_items.unit_santim_snapshot"),
     }))),
     ...(row.telebirrPhone ? { telebirrPhone: row.telebirrPhone } : {}),
     totalSantim: toSafeNumber(row.totalSantim, "orders.total_santim"),
+  };
+}
+
+function toOrderBy(raw: string): Prisma.OrderOrderByWithRelationInput[] {
+  const clauses = raw.split(",").map((part) => {
+    const descending = part.startsWith("-");
+    const field = descending ? part.slice(1) : part;
+    const direction: Prisma.SortOrder = descending ? "desc" : "asc";
+    switch (field) {
+      case "id": return { id: direction };
+      case "customer": return { customerNameSnapshot: direction };
+      case "area": return { area: direction };
+      case "totalSantim": return { totalSantim: direction };
+      default: throw new Error(`Unsupported order sort field: ${field}`);
+    }
+  });
+  // Stable ordering makes adjacent pages deterministic when the chosen sort key ties.
+  if (!raw.split(",").some((part) => part.replace(/^-/, "") === "id")) {
+    clauses.push({ id: "asc" });
+  }
+  return clauses;
+}
+
+function toWhere(criteria: OrderListCriteria): Prisma.OrderWhereInput {
+  return {
+    ...(criteria.visibility.kind === "user"
+      ? {
+          OR: [
+            { customerUserId: BigInt(criteria.visibility.userId) },
+            { courierUserId: BigInt(criteria.visibility.userId) },
+          ],
+        }
+      : {}),
+    ...(criteria.restaurantId !== undefined ? { restaurantId: BigInt(criteria.restaurantId) } : {}),
+    ...(criteria.status?.length ? { status: { in: criteria.status } } : {}),
+    ...(criteria.area?.length ? { area: { in: criteria.area } } : {}),
   };
 }
 
@@ -66,7 +114,22 @@ export class PrismaOrderRepository implements OrderRepository {
 
   async all(): Promise<Order[]> {
     const rows = await this.prisma.order.findMany({ include: { items: true } });
-    return rows.map((row) => toDomain(row));
+    return rows.map(toDomain);
+  }
+
+  async list(criteria: OrderListCriteria): Promise<Page<Order>> {
+    const where = toWhere(criteria);
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.order.findMany({
+        where,
+        include: { items: true },
+        orderBy: toOrderBy(criteria.sort),
+        skip: criteria.offset,
+        take: criteria.limit,
+      }),
+      this.prisma.order.count({ where }),
+    ]);
+    return { items: items.map(toDomain), total, limit: criteria.limit, offset: criteria.offset };
   }
 
   async create(order: NewOrder): Promise<Order> {
@@ -138,6 +201,20 @@ export class InMemoryOrderRepository implements OrderRepository {
 
   async all(): Promise<Order[]> {
     return [...this.orders.values()];
+  }
+
+  async list(criteria: OrderListCriteria): Promise<Page<Order>> {
+    let rows = await this.all();
+    if (criteria.visibility.kind === "user") {
+      rows = rows.filter((order) =>
+        order.customerId === criteria.visibility.userId || order.courierId === criteria.visibility.userId);
+    }
+    if (criteria.restaurantId !== undefined) {
+      rows = rows.filter((order) => order.restaurantId === criteria.restaurantId);
+    }
+    if (criteria.status?.length) rows = rows.filter((order) => criteria.status!.includes(order.status));
+    if (criteria.area?.length) rows = rows.filter((order) => criteria.area!.includes(order.area));
+    return paginate(sortRows(rows, criteria.sort), criteria);
   }
 
   async create(order: NewOrder): Promise<Order> {
