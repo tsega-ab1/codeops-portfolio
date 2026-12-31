@@ -27,7 +27,7 @@ export class HealthController {
   async check(): Promise<HealthResponse> {
     try {
       await this.prisma.databaseReady();
-      return { ok: true, database: true };
+      return { ok: true };
     } catch {
       throw new ServiceUnavailableException("Database unavailable");
     }
