@@ -1,26 +1,35 @@
-import { Controller, Get } from "@nestjs/common";
+import { Controller, Get, ServiceUnavailableException } from "@nestjs/common";
 import { ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from "@nestjs/swagger";
 import { SkipThrottle } from "@nestjs/throttler";
 import { Public } from "../common/decorators/public.decorator.js";
 import { ApiErrors } from "../common/swagger/api-errors.decorator.js";
+import { PrismaService } from "../prisma/prisma.service.js";
 
 class HealthResponse {
   @ApiProperty({ example: true })
   ok!: boolean;
+
+  @ApiProperty({ example: true })
+  database!: boolean;
 }
 
 @ApiTags("health")
 @Controller("health")
 export class HealthController {
-  // A load balancer polls this every few seconds from ONE address. Rate-limit it and the platform decides the
-  // API is down and takes it out of rotation: a common outage. So: public, and never throttled.
+  constructor(private readonly prisma: PrismaService) {}
+
   @Public()
   @SkipThrottle()
   @Get()
-  @ApiOperation({ summary: "Is the API up?", description: "Never rate limited and never needs a token: a load balancer polls it." })
+  @ApiOperation({ summary: "Is the API and its PostgreSQL database ready?", description: "Runs SELECT 1 against the application pool; it is not an unconditional process-only check." })
   @ApiOkResponse({ type: HealthResponse })
-  @ApiErrors({ 408: "The handler took longer than 5 seconds (the global timeout from Day 59): the API is up but not answering in time." })
-  check(): HealthResponse {
-    return { ok: true };
+  @ApiErrors({ 503: "PostgreSQL is unreachable or the health query failed." })
+  async check(): Promise<HealthResponse> {
+    try {
+      await this.prisma.databaseReady();
+      return { ok: true, database: true };
+    } catch {
+      throw new ServiceUnavailableException("Database unavailable");
+    }
   }
 }
