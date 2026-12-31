@@ -1,12 +1,12 @@
 import { Injectable } from "@nestjs/common";
+import { PrismaService } from "../prisma/prisma.service.js";
 import { EmailAlreadyRegisteredError } from "./user.errors.js";
+import type { Role } from "../common/auth/auth.types.js";
 import type { User } from "./user.types.js";
 
 export const USER_REPOSITORY = "USER_REPOSITORY";
-
 export type NewUser = Pick<User, "email" | "passwordHash" | "roles" | "restaurantId">;
 
-// Async on purpose: PostgreSQL replaces the Map in Module 5 and nothing above this line changes
 export interface UserRepository {
   findByEmail(email: string): Promise<User | undefined>;
   findById(id: number): Promise<User | undefined>;
@@ -14,6 +14,84 @@ export interface UserRepository {
   setRefreshHash(id: number, hash: string | null): Promise<void>;
 }
 
+function toSafeNumber(value: bigint, field: string): number {
+  const number = Number(value);
+  if (!Number.isSafeInteger(number)) throw new Error(`${field} exceeds JavaScript's safe integer range`);
+  return number;
+}
+
+function toDomain(row: {
+  id: bigint;
+  email: string;
+  passwordHash: string;
+  refreshHash: string | null;
+  restaurantId: bigint | null;
+  roles: Array<{ role: string }>;
+}): User {
+  return {
+    id: toSafeNumber(row.id, "users.id"),
+    email: row.email,
+    passwordHash: row.passwordHash,
+    refreshHash: row.refreshHash,
+    roles: row.roles.map((item) => item.role as Role),
+    ...(row.restaurantId !== null ? { restaurantId: toSafeNumber(row.restaurantId, "users.restaurant_id") } : {}),
+  };
+}
+
+function isUniqueEmailViolation(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "code" in error &&
+    (error as { code?: unknown }).code === "P2002";
+}
+
+@Injectable()
+export class PrismaUserRepository implements UserRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async findByEmail(email: string): Promise<User | undefined> {
+    const row = await this.prisma.user.findUnique({
+      where: { email },
+      include: { roles: { select: { role: true } } },
+    });
+    return row ? toDomain(row) : undefined;
+  }
+
+  async findById(id: number): Promise<User | undefined> {
+    if (!Number.isSafeInteger(id) || id < 1) return undefined;
+    const row = await this.prisma.user.findUnique({
+      where: { id: BigInt(id) },
+      include: { roles: { select: { role: true } } },
+    });
+    return row ? toDomain(row) : undefined;
+  }
+
+  async create(data: NewUser): Promise<User> {
+    try {
+      const row = await this.prisma.user.create({
+        data: {
+          email: data.email,
+          passwordHash: data.passwordHash,
+          restaurantId: data.restaurantId === undefined ? null : BigInt(data.restaurantId),
+          roles: { create: data.roles.map((role) => ({ role })) },
+        },
+        include: { roles: { select: { role: true } } },
+      });
+      return toDomain(row);
+    } catch (error) {
+      if (isUniqueEmailViolation(error)) throw new EmailAlreadyRegisteredError();
+      throw error;
+    }
+  }
+
+  async setRefreshHash(id: number, hash: string | null): Promise<void> {
+    if (!Number.isSafeInteger(id) || id < 1) return;
+    await this.prisma.user.updateMany({
+      where: { id: BigInt(id) },
+      data: { refreshHash: hash },
+    });
+  }
+}
+
+// Kept for focused unit tests. Production binds PrismaUserRepository in UsersModule.
 @Injectable()
 export class InMemoryUserRepository implements UserRepository {
   private readonly users = new Map<number, User>();
@@ -27,8 +105,6 @@ export class InMemoryUserRepository implements UserRepository {
     return Promise.resolve(this.users.get(id));
   }
 
-  // Uniqueness is enforced HERE, with no await between the check and the insert,
-  // so two simultaneous registrations cannot both succeed.
   create(data: NewUser): Promise<User> {
     if ([...this.users.values()].some((u) => u.email === data.email)) {
       return Promise.reject(new EmailAlreadyRegisteredError());
