@@ -21,7 +21,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
 
   async onModuleInit(): Promise<void> {
     await this.$connect();
-    await this.$queryRawUnsafe("SELECT 1");
+    await this.$queryRaw`SELECT 1`;
   }
 
   async onModuleDestroy(): Promise<void> {
@@ -29,7 +29,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   }
 
   async databaseReady(): Promise<boolean> {
-    await this.$queryRawUnsafe("SELECT 1");
+    await this.$queryRaw`SELECT 1`;
     return true;
   }
 }
