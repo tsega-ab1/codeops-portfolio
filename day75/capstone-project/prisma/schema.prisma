@@ -118,8 +118,8 @@ model Order {
   restaurant Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Restrict, map: "orders_restaurant_fk")
   items      OrderItem[]
 
-  @@index([customerUserId, id(sort: Desc)], map: "orders_customer_history_idx")
-  @@index([restaurantId, id(sort: Desc)], map: "orders_restaurant_history_idx")
+  @@index([customerUserId, id], map: "orders_customer_history_idx")
+  @@index([restaurantId, id], map: "orders_restaurant_history_idx")
   @@map("orders")
   @@schema("addis_eats")
 }
