@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service.js";
+import { Prisma } from "@prisma/client";
 import { SEED_ORDERS } from "./orders.seed.js";
 import type { Order } from "./order.types.js";
 import type { Area, OrderStatus, PaymentMethod } from "./order.types.js";
@@ -27,16 +28,9 @@ function normalizeTeleBirrPhone(phone: string | undefined): string | null {
   return phone.startsWith("09") ? `+251${phone.slice(1)}` : phone;
 }
 
-type PrismaOrderWithItems = Awaited<ReturnType<PrismaService["order"]["findUnique"]>> & {
-  items?: Array<{
-    dishId: bigint;
-    quantity: number;
-    dishNameSnapshot: string;
-    unitSantimSnapshot: bigint;
-  }>;
-};
+type PrismaOrderWithItems = Prisma.OrderGetPayload<{ include: { items: true } }>;
 
-function toDomain(row: NonNullable<PrismaOrderWithItems>): Order {
+function toDomain(row: PrismaOrderWithItems): Order {
   const items = row.items ?? [];
   return {
     id: toSafeNumber(row.id, "orders.id"),
