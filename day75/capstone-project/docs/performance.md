@@ -14,9 +14,9 @@ Do not treat the values below as zero milliseconds or as a successful benchmark.
 
 | API path | Current implementation / likely cost centre | Database index to test | Before | After |
 |---|---|---|---:|---:|
-| `GET /api/v1/orders` — customer history | Loads all orders, applies visibility and optional filters, sorts, then pages. | `orders_customer_history_idx` (courier requests use `orders_courier_history_idx`; staff active area filter can use `orders_active_area_feed_idx`). | Not measurable with in-memory repository | Pending PostgreSQL adapter |
-| `GET /api/v1/restaurants/:restaurantId/orders` | Loads all orders, filters by restaurant and caller visibility, sorts, then pages. | `orders_restaurant_history_idx` | Not measurable with in-memory repository | Pending PostgreSQL adapter |
-| `GET /api/v1/support-messages` — customer history | Loads all support messages, applies ownership/category/urgency filters, sorts newest first, then pages. | `support_messages_customer_history_idx` (`support_messages_staff_filters_idx` is for staff category + urgency filtering). | Not measurable with in-memory repository | Pending PostgreSQL adapter |
+| `GET /api/v1/orders` — customer history | Loads all orders, applies visibility and optional filters, sorts, then pages. The default sort is id ascending. | `orders_customer_history_idx` (courier requests use `orders_courier_history_idx`; staff active area filter can use `orders_active_area_feed_idx`). | Not measurable with in-memory repository | Pending PostgreSQL adapter |
+| `GET /api/v1/restaurants/:restaurantId/orders` | Loads all orders, filters by restaurant and caller visibility, sorts, then pages. The default sort is id ascending. | `orders_restaurant_history_idx` | Not measurable with in-memory repository | Pending PostgreSQL adapter |
+| `GET /api/v1/support-messages` — customer history | Loads all support messages, applies ownership/category/urgency filters, sorts by id descending, then pages. | `support_messages_customer_history_idx` (`support_messages_staff_filters_idx` is for staff category + urgency filtering). | Not measurable with in-memory repository | Pending PostgreSQL adapter |
 
 The index definitions live in [`db/03_indexes.sql`](../db/03_indexes.sql). They target the Day 78 `addis_eats` schema and are ready for the database adapter planned after this exercise. The current API is not connected to them.
 
@@ -31,7 +31,7 @@ EXPLAIN (ANALYZE, BUFFERS)
 SELECT id, restaurant_id, area, status, payment_method, total_santim, placed_at
 FROM addis_eats.orders
 WHERE customer_user_id = 1001
-ORDER BY id DESC
+ORDER BY id ASC
 LIMIT 20;
 ```
 
@@ -44,7 +44,7 @@ EXPLAIN (ANALYZE, BUFFERS)
 SELECT id, customer_user_id, area, status, total_santim, placed_at
 FROM addis_eats.orders
 WHERE restaurant_id = 1
-ORDER BY id DESC
+ORDER BY id ASC
 LIMIT 20;
 ```
 
