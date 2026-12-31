@@ -1,0 +1,180 @@
+// Prisma model for the existing Day 78 PostgreSQL schema.
+// This is intentionally mapped to the addis_eats schema; do not run db push against it.
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["multiSchema"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["addis_eats"]
+}
+
+model MediaAsset {
+  id             BigInt   @id @default(autoincrement())
+  storageKey     String   @unique(map: "media_assets_storage_key_unique") @map("storage_key")
+  thumbKey       String   @unique(map: "media_assets_thumb_key_unique") @map("thumb_key")
+  originalName   String   @map("original_name")
+  detectedType   String   @map("detected_type")
+  contentType    String   @default("image/webp") @map("content_type")
+  sizeBytes      BigInt   @map("size_bytes")
+  thumbSizeBytes BigInt   @map("thumb_size_bytes")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  restaurant Restaurant? @relation("RestaurantImage")
+  dishes     Dish[]      @relation("DishImage")
+
+  @@map("media_assets")
+  @@schema("addis_eats")
+}
+
+model Restaurant {
+  id           BigInt   @id @default(autoincrement())
+  name         String
+  area         String
+  isOpen       Boolean  @default(true) @map("is_open")
+  imageAssetId BigInt?  @unique(map: "restaurants_image_asset_unique") @map("image_asset_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @default(now()) @map("updated_at")
+
+  imageAsset MediaAsset? @relation("RestaurantImage", fields: [imageAssetId], references: [id], onDelete: SetNull, map: "restaurants_image_asset_fk")
+  users      User[]      @relation("RestaurantUsers")
+  dishes     Dish[]
+  orders     Order[]
+
+  @@map("restaurants")
+  @@schema("addis_eats")
+}
+
+model User {
+  id           BigInt   @id @default(autoincrement())
+  email        String   @unique(map: "users_email_unique")
+  passwordHash String   @map("password_hash")
+  refreshHash  String?  @map("refresh_hash")
+  restaurantId BigInt?  @map("restaurant_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @default(now()) @map("updated_at")
+
+  restaurant      Restaurant?       @relation("RestaurantUsers", fields: [restaurantId], references: [id], onDelete: Restrict, map: "users_restaurant_fk")
+  roles           UserRole[]
+  customerOrders  Order[]           @relation("OrderCustomer")
+  courierOrders   Order[]           @relation("OrderCourier")
+  supportMessages SupportMessage[]
+
+  @@map("users")
+  @@schema("addis_eats")
+}
+
+model UserRole {
+  userId BigInt @map("user_id")
+  role   String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, map: "user_roles_user_fk")
+
+  @@id([userId, role])
+  @@map("user_roles")
+  @@schema("addis_eats")
+}
+
+model Dish {
+  id           BigInt   @id @default(autoincrement())
+  restaurantId BigInt   @map("restaurant_id")
+  sku          String   @unique(map: "dishes_sku_unique")
+  name         String
+  priceSantim  BigInt   @map("price_santim")
+  imageAssetId BigInt?  @unique(map: "dishes_image_asset_unique") @map("image_asset_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @default(now()) @map("updated_at")
+
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Restrict, map: "dishes_restaurant_fk")
+  imageAsset MediaAsset? @relation("DishImage", fields: [imageAssetId], references: [id], onDelete: SetNull, map: "dishes_image_asset_fk")
+  orderItems OrderItem[]
+
+  @@index([restaurantId, name, id], map: "dishes_restaurant_name_idx")
+  @@map("dishes")
+  @@schema("addis_eats")
+}
+
+model Order {
+  id                   BigInt   @id @default(autoincrement())
+  customerUserId       BigInt   @map("customer_user_id")
+  courierUserId        BigInt?  @map("courier_user_id")
+  restaurantId         BigInt   @map("restaurant_id")
+  customerNameSnapshot String   @map("customer_name_snapshot")
+  area                 String
+  status               String   @default("PENDING")
+  paymentMethod        String   @default("CASH") @map("payment_method")
+  telebirrPhone        String?  @map("telebirr_phone")
+  deliveryFeeSantim    BigInt   @default(0) @map("delivery_fee_santim")
+  totalSantim          BigInt   @map("total_santim")
+  customerNote         String?  @map("customer_note")
+  placedAt             DateTime @default(now()) @map("placed_at")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @default(now()) @map("updated_at")
+
+  customer   User        @relation("OrderCustomer", fields: [customerUserId], references: [id], onDelete: Restrict, map: "orders_customer_fk")
+  courier    User?       @relation("OrderCourier", fields: [courierUserId], references: [id], onDelete: Restrict, map: "orders_courier_fk")
+  restaurant Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Restrict, map: "orders_restaurant_fk")
+  items      OrderItem[]
+
+  @@index([customerUserId, id(sort: Desc)], map: "orders_customer_history_idx")
+  @@index([restaurantId, id(sort: Desc)], map: "orders_restaurant_history_idx")
+  @@map("orders")
+  @@schema("addis_eats")
+}
+
+model OrderItem {
+  orderId            BigInt  @map("order_id")
+  dishId             BigInt  @map("dish_id")
+  quantity           Int
+  dishNameSnapshot   String  @map("dish_name_snapshot")
+  unitSantimSnapshot BigInt  @map("unit_santim_snapshot")
+  // PostgreSQL computes this GENERATED ALWAYS AS STORED column.
+  // It is nullable in Prisma so it is omitted from create inputs.
+  lineTotalSantim    BigInt? @map("line_total_santim")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade, map: "order_items_order_fk")
+  dish  Dish  @relation(fields: [dishId], references: [id], onDelete: Restrict, map: "order_items_dish_fk")
+
+  @@id([orderId, dishId])
+  @@index([dishId], map: "order_items_dish_id_idx")
+  @@map("order_items")
+  @@schema("addis_eats")
+}
+
+model SupportMessage {
+  id             BigInt   @id @default(autoincrement())
+  customerUserId BigInt   @map("customer_user_id")
+  messageText    String   @map("message_text")
+  createdAt      DateTime @default(now()) @map("created_at")
+  triageStatus   String   @default("PENDING") @map("triage_status")
+  category       String?
+  urgency        String?
+
+  customer User                 @relation(fields: [customerUserId], references: [id], onDelete: Restrict, map: "support_messages_customer_fk")
+  audit    SupportTriageAudit?
+
+  @@index([customerUserId, id(sort: Desc)], map: "support_messages_customer_history_idx")
+  @@map("support_messages")
+  @@schema("addis_eats")
+}
+
+model SupportTriageAudit {
+  id               BigInt  @id @default(autoincrement())
+  supportMessageId BigInt  @unique(map: "support_triage_audits_message_unique") @map("support_message_id")
+  promptVersion    String  @map("prompt_version")
+  model            String
+  sentText         String  @map("sent_text")
+  rawOutput        String? @map("raw_output")
+  reason           String?
+  inTokens         Int     @default(0) @map("in_tokens")
+  outTokens        Int     @default(0) @map("out_tokens")
+  cached           Boolean @default(false)
+  durationMs       Int     @default(0) @map("duration_ms")
+
+  supportMessage SupportMessage @relation(fields: [supportMessageId], references: [id], onDelete: Cascade, map: "support_triage_audits_message_fk")
+
+  @@map("support_triage_audits")
+  @@schema("addis_eats")
+}
