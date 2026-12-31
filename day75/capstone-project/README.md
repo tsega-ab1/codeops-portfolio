@@ -22,6 +22,7 @@ Node.js, TypeScript, NestJS, Jest, Socket.IO, BullMQ, Redis, Swagger/OpenAPI, an
 ## Requirements
 
 - Node.js and npm.
+- PostgreSQL 16 (the Day 78 schema is in the `addis_eats` schema).
 - Redis for background queues.
 - A terminal with access to this project directory.
 
@@ -29,12 +30,14 @@ Docker is optional. A locally installed Redis server is sufficient.
 
 ## Run locally
 
-From this directory:
+From this directory, after pulling a change that adds or upgrades dependencies, run `npm install` once to regenerate `package-lock.json`. The Day 80 Prisma dependency has been added to `package.json`; the lockfile still needs this local update. After it is regenerated, clean installs can use `npm ci`.
 
 ```bash
-npm ci
+npm install
 cp .env.example .env
 ```
+
+Set `DATABASE_URL`, `DATABASE_POOL_MAX`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, and `SEED_PASSWORD` in `.env`. The connection URL must target the `addis_eats` database schema. See [database setup](./docs/database.md) for the complete Day 78 baseline and seed instructions.
 
 Generate two different secrets (each at least 32 characters) and set them as `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` in `.env`. Set `SEED_PASSWORD` to a development password of at least 10 characters.
 
@@ -56,7 +59,7 @@ Start the API in another terminal:
 npm run start:dev
 ```
 
-The development application seeds its sample accounts and records during startup. Use the configured `SEED_PASSWORD` for those development accounts.
+The development application creates any missing sample accounts in PostgreSQL and uses the configured `SEED_PASSWORD`. Existing database users and refresh-token hashes are not reset on each restart.
 
 ## API locations
 
@@ -93,7 +96,7 @@ Additional scripts are available in `scripts/` for authorization, integration, q
 
 ## PostgreSQL schema exercise — Day 78
 
-The logical model is in the [Day 77 schema design](../../day77/schema-design.md). The SQL exercise is kept separately while the NestJS API still uses its in-memory repositories:
+The logical model is in the [Day 77 schema design](../../day77/schema-design.md). The original SQL exercise remains separately documented. Day 80 connects the users and orders repositories to PostgreSQL; restaurant/dish catalog and support/triage persistence remain in-memory pending the full homework mini-project:
 
 - [Day 78 SQL folder](../../day78/db/)
 - [Schema](../../day78/db/01_schema.sql)
@@ -109,7 +112,7 @@ createdb -E UTF8 --template=template0 --locale-provider=icu --icu-locale=am-ET a
 psql -d addis_eats_dev -v ON_ERROR_STOP=1 -f day78/db/02_seed.sql
 ~~~
 
-The SQL exercise is not wired into the running NestJS API yet. That repository-adapter integration is the planned Day 80 work; the API remains in-memory until then.
+The SQL schema is now the persistence model for the Day 80 Prisma repositories. Do not run the baseline migration over this already-populated database; follow the baseline instructions in `docs/database.md`.
 
 ## PostgreSQL indexing and performance — Day 79
 
@@ -122,7 +125,23 @@ After loading the Day 78 schema and seed, apply the indexes from the repository 
 psql -d addis_eats_dev -v ON_ERROR_STOP=1 -f day75/capstone-project/db/03_indexes.sql
 ~~~
 
-The indexes are prepared for the PostgreSQL schema, but the current API is not connected to them. The performance report identifies the highest-priority scan-heavy code paths and provides repeatable `EXPLAIN (ANALYZE, BUFFERS)` queries. Actual before/after timings remain pending until the PostgreSQL adapter and a representative dataset are available.
+The Prisma order repository issues filtered, sorted and paginated PostgreSQL queries that can use these indexes. The performance report still marks before/after measurements pending until the benchmark is run on a representative dataset.
+
+## PostgreSQL persistence — Day 80
+
+- [Prisma schema mapped to the Day 78 `addis_eats` tables](./prisma/schema.prisma)
+- [Prisma service and Nest module](./src/prisma/)
+- [PostgreSQL user repository](./src/users/users.repository.ts)
+- [PostgreSQL order repository](./src/orders/order.repository.ts)
+- [Global Prisma/PostgreSQL error mapping](./src/common/filters/all-exceptions.filter.ts)
+- [Baseline migration](./prisma/migrations/0_init/migration.sql)
+- [API-compatible restaurant and dish reference fixture](./prisma/api-reference-seed.sql)
+- [Rollback/persistence integration test](./src/orders/orders.repository.integration.spec.ts)
+- [Setup, migration, pool and verification guide](./docs/database.md)
+
+Prisma 6.19.3 is used for this CommonJS application. Run `npm install` once after pulling to update the lockfile, then `npm run prisma:validate` and `npm run prisma:generate`.
+
+The users and orders repositories now persist through PostgreSQL. Order and line writes share a single transaction; order-list filtering, sorting, and paging are performed in the repository. The current commit has not yet been built or run against a local PostgreSQL instance. Restaurant/dish data, support messages, triage audits, and image metadata remain on their existing in-memory repositories, so the full all-endpoint homework mini-project is still open.
 
 ## Engineering documentation
 
