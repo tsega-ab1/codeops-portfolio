@@ -28,46 +28,43 @@ import { QueueModule } from "./queue/queue.module.js";
 import { JobsModule } from "./jobs/jobs.module.js";
 import { OpsModule } from "./ops/ops.module.js";
 import { ConcurrencyDemoModule } from "./concurrency/concurrency.module.js";
+import { PrismaModule } from "./prisma/prisma.module.js";
 
 const production = isProductionRuntime();
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
-    // level from LOG_LEVEL, pretty only when NODE_ENV=development; see config/logger.config.ts
+    PrismaModule, // one process-wide PrismaClient; repositories inject the exported service
     LoggerModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => loggerConfig(config),
     }),
-    // ONE named throttler, "default": every route gets it, and @Throttle on a route REPLACES its numbers.
-    // (Two named throttlers would BOTH apply to every route, and the strict one would throttle the whole API.)
     ThrottlerModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
-        errorMessage: "Too many requests", // the filter puts this in Day 58's five-field body
+        errorMessage: "Too many requests",
         throttlers: [{ name: "default", ttl: 60_000, limit: Number(config.get("THROTTLE_LIMIT") ?? 600) }],
       }),
     }),
-    StorageModule, // uploaded files, behind an interface
-    EventEmitterModule.forRoot(), // the in-process bus between OrdersService and the gateway (not a queue: Day 68)
+    StorageModule,
+    EventEmitterModule.forRoot(),
     RealtimeModule,
-    AiModule, // the AI provider behind an interface (fake in development)
+    AiModule,
     SupportModule,
-    QueueModule, // Day 68: Redis, the queues' connection, and the idempotency marks
-    JobsModule, // Day 68: the workers (confirmation emails, support triage, the orphan sweep) and the scheduler
-    OpsModule, // Day 68: event-loop lag and queue depth, logged
+    QueueModule,
+    JobsModule,
+    OpsModule,
     HealthModule,
     UsersModule,
     AuthModule,
     OrdersModule,
     RestaurantsModule,
     DishesModule,
-    ...(!production ? [ConcurrencyDemoModule] : []), // blocks the loop on purpose: development only
+    ...(!production ? [ConcurrencyDemoModule] : []),
     ...(!production ? [DebugModule] : []),
   ],
   providers: [
-    // One cross-cutting pipeline for the HTTP application. Order is intentional:
-    // throttle -> authenticate -> authorise -> log -> timeout -> filter -> validate.
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
