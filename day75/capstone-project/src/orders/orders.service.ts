@@ -4,7 +4,7 @@ import { InjectPinoLogger, PinoLogger } from "nestjs-pino";
 import type { AuthenticatedUser } from "../common/auth/auth.types.js";
 import { OrderPolicy } from "../common/policies/order.policy.js";
 import { NotificationsService } from "../notifications/notifications.service.js";
-import { paginate, pickFields, sortRows } from "../common/page.js";
+import { pickFields } from "../common/page.js";
 import type { Page } from "../common/page.js";
 import { DishNotOnMenuError } from "../dishes/dish.errors.js";
 import { DishesService } from "../dishes/dishes.service.js";
@@ -16,7 +16,7 @@ import { InvalidTransitionError, OrderNotFoundError } from "./order.errors.js";
 import { ORDER_DOMAIN_EVENTS } from "./order.events.js";
 import type { OrderCancelled, OrderStatusChanged } from "./order.events.js";
 import { ORDER_REPOSITORY } from "./order.repository.js";
-import type { OrderRepository } from "./order.repository.js";
+import type { OrderListCriteria, OrderRepository } from "./order.repository.js";
 import type { Area, Dish, Order, OrderStatus } from "./order.types.js";
 import { canTransitionOrder } from "./order.transitions.js";
 
@@ -33,8 +33,8 @@ export class OrdersService {
   ) {}
 
   async findAll(query: FindOrdersQuery, user: AuthenticatedUser): Promise<Page<Partial<Order>>> {
-    const rows = await this.repository.all();
-    return this.page(this.visibleTo(user, rows), query);
+    const rows = await this.repository.list(this.listCriteria(query, user));
+    return this.project(rows, query);
   }
 
   async findByRestaurant(
@@ -42,9 +42,10 @@ export class OrdersService {
     query: FindOrdersQuery,
     user: AuthenticatedUser,
   ): Promise<Page<Partial<Order>>> {
+    // Check the parent first: an unknown restaurant is a 404, not an empty page.
     this.restaurants.findOne(restaurantId);
-    const rows = (await this.repository.all()).filter((order) => order.restaurantId === restaurantId);
-    return this.page(this.visibleTo(user, rows), query);
+    const rows = await this.repository.list(this.listCriteria(query, user, restaurantId));
+    return this.project(rows, query);
   }
 
   async find(id: number): Promise<Order> {
@@ -95,6 +96,7 @@ export class OrdersService {
       paymentMethod: saved.paymentMethod,
       totalSantim: saved.totalSantim,
     }, "order created");
+    // Queueing is deliberately after commit; email/AI/network work is never inside the DB transaction.
     this.notifications.orderPlaced(saved, requestId);
     return saved;
   }
@@ -116,10 +118,6 @@ export class OrdersService {
     if (existing) this.events.emit(ORDER_DOMAIN_EVENTS.cancelled, { order: existing } satisfies OrderCancelled);
   }
 
-  private visibleTo(user: AuthenticatedUser, rows: Order[]): Order[] {
-    return rows.filter((order) => this.policy.can(user, "read", order));
-  }
-
   feesByArea(): Record<Area, number> {
     return {
       Bole: 4000,
@@ -133,14 +131,24 @@ export class OrdersService {
     return (await this.repository.all()).map((order) => order[key]);
   }
 
-  private page(rows: Order[], query: FindOrdersQuery): Page<Partial<Order>> {
-    const { status, area, fields } = query;
-    let result = rows;
-    if (status) result = result.filter((order) => status.includes(order.status));
-    if (area) result = result.filter((order) => area.includes(order.area));
+  private listCriteria(
+    query: FindOrdersQuery,
+    user: AuthenticatedUser,
+    restaurantId?: number,
+  ): OrderListCriteria {
+    return {
+      visibility: this.policy.readScope(user),
+      ...(restaurantId !== undefined ? { restaurantId } : {}),
+      ...(query.status ? { status: query.status } : {}),
+      ...(query.area ? { area: query.area } : {}),
+      sort: query.sort,
+      limit: query.limit,
+      offset: query.offset,
+    };
+  }
 
-    const page = paginate(sortRows(result, query.sort), query);
-    if (!fields) return page;
-    return { ...page, items: page.items.map((order) => pickFields(order, fields)) };
+  private project(page: Page<Order>, query: FindOrdersQuery): Page<Partial<Order>> {
+    if (!query.fields) return page;
+    return { ...page, items: page.items.map((order) => pickFields(order, query.fields!)) };
   }
 }
