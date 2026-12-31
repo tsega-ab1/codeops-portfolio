@@ -113,7 +113,7 @@ export class OrdersGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const { user, watching } = this.requireUser(client);
 
     // A room name is not a permission, it is only hard to guess: Day 62's policy decides, and it knows nothing about sockets
-    const order = this.readable(user, body.orderId);
+    const order = await this.readable(user, body.orderId);
     if (watching.size >= MAX_WATCHED_ORDERS && !watching.has(order.id)) {
       throw wsError("TOO_MANY_WATCHES", `You can watch at most ${MAX_WATCHED_ORDERS} orders at once: unwatch one first`);
     }
@@ -175,10 +175,10 @@ export class OrdersGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
   // "Not found", never "not yours": Day 62's 403-against-404 argument, in a place with no status codes. A missing order and a
   // stranger's order produce IDENTICAL errors; the truth goes in the log.
-  private readable(user: AuthenticatedUser, id: number): Order {
+  private async readable(user: AuthenticatedUser, id: number): Promise<Order> {
     let order: Order;
     try {
-      order = this.orders.find(id);
+      order = await this.orders.find(id);
     } catch (error) {
       if (error instanceof OrderNotFoundError) throw wsError("NOT_FOUND", "Order not found");
       throw error;
