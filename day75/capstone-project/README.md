@@ -111,6 +111,19 @@ psql -d addis_eats_dev -v ON_ERROR_STOP=1 -f day78/db/02_seed.sql
 
 The SQL exercise is not wired into the running NestJS API yet. That repository-adapter integration is the planned Day 80 work; the API remains in-memory until then.
 
+## PostgreSQL indexing and performance — Day 79
+
+- [Query-driven index script](./db/03_indexes.sql)
+- [Performance analysis and benchmark procedure](./docs/performance.md)
+
+After loading the Day 78 schema and seed, apply the indexes from the repository root:
+
+~~~bash
+psql -d addis_eats_dev -v ON_ERROR_STOP=1 -f day75/capstone-project/db/03_indexes.sql
+~~~
+
+The indexes are prepared for the PostgreSQL schema, but the current API is not connected to them. The performance report identifies the highest-priority scan-heavy code paths and provides repeatable `EXPLAIN (ANALYZE, BUFFERS)` queries. Actual before/after timings remain pending until the PostgreSQL adapter and a representative dataset are available.
+
 ## Engineering documentation
 
 - [DESIGN.md](./DESIGN.md) — architecture, endpoint contracts, diagrams, and decisions.
