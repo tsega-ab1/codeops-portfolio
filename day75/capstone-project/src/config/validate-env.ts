@@ -37,6 +37,12 @@ export function validateEnv(env: Record<string, unknown>): Record<string, unknow
   }
 
   const production = env["NODE_ENV"] === "production";
+  if (production) {
+    const sslMode = (parsedDatabaseUrl.searchParams.get("sslmode") ?? "").toLowerCase();
+    if (!["require", "verify-ca", "verify-full"].includes(sslMode)) {
+      throw new Error("Production DATABASE_URL must enable TLS with sslmode=require, verify-ca, or verify-full.");
+    }
+  }
   const driver = env["MAIL_DRIVER"] ?? (production ? "smtp" : "console");
   if (!["console", "smtp", "broken"].includes(String(driver))) throw new Error("MAIL_DRIVER must be console, smtp or broken.");
   if (production && driver === "broken") throw new Error("MAIL_DRIVER=broken is not allowed in production.");
