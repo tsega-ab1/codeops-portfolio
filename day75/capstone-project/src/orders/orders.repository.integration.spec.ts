@@ -6,9 +6,9 @@ import type { NewOrder } from "./order.repository.js";
 const postgresDescribe = process.env.RUN_PG_INTEGRATION === "1" ? describe : describe.skip;
 
 postgresDescribe("PrismaOrderRepository · real PostgreSQL", () => {
-  let prisma: PrismaService;
-  let reader: PrismaService;
-  let repository: PrismaOrderRepository;
+  let prisma: PrismaService | undefined;
+  let reader: PrismaService | undefined;
+  let repository: PrismaOrderRepository | undefined;
   let testDatabaseUrl: string;
 
   const config = (databaseUrl: string): ConfigService => ({
@@ -34,13 +34,15 @@ postgresDescribe("PrismaOrderRepository · real PostgreSQL", () => {
   });
 
   afterAll(async () => {
-    if (reader) await reader.$disconnect();
-    if (prisma) await prisma.$disconnect();
+    await reader?.$disconnect();
+    await prisma?.$disconnect();
   });
 
   async function fixtures(): Promise<{ userId: number; restaurantId: number; dishId: number; price: number; area: string }> {
-    const user = await prisma.user.findFirst({ orderBy: { id: "asc" }, select: { id: true } });
-    const restaurant = await prisma.restaurant.findFirst({
+    const db = prisma;
+    if (!db) throw new Error('PostgreSQL test client was not initialized.');
+    const user = await db.user.findFirst({ orderBy: { id: "asc" }, select: { id: true } });
+    const restaurant = await db.restaurant.findFirst({
       where: { isOpen: true },
       orderBy: { id: "asc" },
       select: { id: true, area: true },
@@ -48,7 +50,7 @@ postgresDescribe("PrismaOrderRepository · real PostgreSQL", () => {
     if (!user || !restaurant) {
       throw new Error("The disposable test DB needs the Day 78 users/restaurants seed.");
     }
-    const dish = await prisma.dish.findFirst({
+    const dish = await db.dish.findFirst({
       where: { restaurantId: restaurant.id },
       orderBy: { id: "asc" },
       select: { id: true, priceSantim: true },
@@ -81,26 +83,34 @@ postgresDescribe("PrismaOrderRepository · real PostgreSQL", () => {
     const fixture = await fixtures();
     const marker = `day80-rollback-${Date.now()}`;
     const missingDishId = Number.MAX_SAFE_INTEGER;
-    const before = await prisma.order.count({ where: { customerNameSnapshot: marker } });
+    const db = prisma;
+    const readDb = reader;
+    const repo = repository;
+    if (!db || !readDb || !repo) throw new Error('PostgreSQL test clients were not initialized.');
+    const before = await db.order.count({ where: { customerNameSnapshot: marker } });
 
-    await expect(repository.create(order(marker, fixture, missingDishId))).rejects.toBeDefined();
+    await expect(repo.create(order(marker, fixture, missingDishId))).rejects.toBeDefined();
 
     // Query through a second pooled client: no parent row may have survived the failed nested write.
-    const after = await reader.order.count({ where: { customerNameSnapshot: marker } });
+    const after = await readDb.order.count({ where: { customerNameSnapshot: marker } });
     expect(after).toBe(before);
   });
 
   it("commits the order and line atomically and reads them through a fresh client", async () => {
     const fixture = await fixtures();
     const marker = `day80-persist-${Date.now()}`;
+    const db = prisma;
+    const readDb = reader;
+    const repo = repository;
+    if (!db || !readDb || !repo) throw new Error('PostgreSQL test clients were not initialized.');
     let createdId: number | undefined;
 
     try {
-      const saved = await repository.create(order(marker, fixture, fixture.dishId));
+      const saved = await repo.create(order(marker, fixture, fixture.dishId));
       createdId = saved.id;
       expect(saved.id).toBeGreaterThan(0);
 
-      const found = await reader.order.findUnique({
+      const found = await readDb.order.findUnique({
         where: { id: BigInt(saved.id) },
         include: { items: true },
       });
@@ -110,7 +120,7 @@ postgresDescribe("PrismaOrderRepository · real PostgreSQL", () => {
       expect(found?.items[0]?.quantity).toBe(1);
     } finally {
       if (createdId !== undefined) {
-        await prisma.order.deleteMany({ where: { id: BigInt(createdId) } });
+        await db.order.deleteMany({ where: { id: BigInt(createdId) } });
       }
     }
   });
