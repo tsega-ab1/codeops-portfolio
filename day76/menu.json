@@ -1,0 +1,44 @@
+[
+  {
+    "sku": "doro-wat",
+    "name": "Doro Wat",
+    "unitSantim": 32000,
+    "area": "Bole",
+    "note": null
+  },
+  {
+    "sku": "tibs-special",
+    "name": "Tibs, special cut",
+    "unitSantim": 28500,
+    "area": "Bole",
+    "note": "House spice"
+  },
+  {
+    "sku": "tej-glass",
+    "name": "Tej (glass)",
+    "unitSantim": 6000,
+    "area": "Piassa",
+    "note": null
+  },
+  {
+    "sku": "shiro-fasting",
+    "name": "Shiro — fasting",
+    "unitSantim": 18000,
+    "area": "Kazanchis",
+    "note": "Says \"no butter\" on the card"
+  },
+  {
+    "sku": "kitfo-leb",
+    "name": "Kitfo Leb Leb",
+    "unitSantim": 41000,
+    "area": "Megenagna",
+    "note": null
+  },
+  {
+    "sku": "gomen-besiga",
+    "name": "Gomen be Siga",
+    "unitSantim": 26000,
+    "area": "Bole",
+    "note": null
+  }
+]

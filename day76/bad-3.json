@@ -1,0 +1,37 @@
+{
+  "orderId": "ord_4192",
+  "placedAt": "2026-03-14T08:22:41Z",
+  "status": "PREPARING",
+  "currency": "ETB",
+  "displayTimeZone": "Africa/Addis_Ababa",
+  "customer": {
+    "name": "Almaz Bekele",
+    "phone": "+251911234567",
+    "area": "Bole"
+  },
+  "restaurant": {
+    "id": "rst_07",
+    "name": "Yod Abyssinia"
+  },
+  "items": [
+    {
+      "sku": "doro-wat",
+      "qty": 2,
+      "unitSantim": 32000
+    },
+    {
+      "sku": "tibs-special",
+      "qty": 1,
+      "unitSantim": 28500
+    },
+    {
+      "sku": "tej-glass",
+      "qty": 4,
+      "unitSantim": 7000
+    }
+  ],
+  "deliveryFeeSantim": 5000,
+  "totalSantim": 125500,
+  "note": null,
+  "role": "admin"
+}
