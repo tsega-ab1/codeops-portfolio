@@ -19,19 +19,15 @@ export class RestaurantOrdersController {
   @Get()
   @ApiOperation({
     summary: "List the orders of one restaurant",
-    description: "Takes the same filters, sorting, paging and `fields` as the general order list, and shows only the orders the caller may read. A restaurant that does not exist is a 404, never an empty page.",
+    description: "Takes the same filters, sorting, paging and fields as the general order list, and shows only the orders the caller may read.",
   })
   @ApiPaginatedResponse(OrderResponse, "One page of that restaurant's orders")
-  @ApiErrors({
-    400: "The restaurant id is not a whole number, or a query parameter is not allowed.",
-    401: "Missing, invalid or expired access token.",
-    404: "No restaurant has that id.",
-  })
+  @ApiErrors({ 400: "The restaurant id or query parameter is malformed.", 401: "Missing, invalid or expired access token.", 404: "No restaurant has that id." })
   findAll(
     @Param("restaurantId", ParseIntPipe) restaurantId: number,
     @Query() query: FindOrdersQuery,
     @CurrentUser() user: AuthenticatedUser,
-  ): Page<Partial<Order>> {
+  ): Promise<Page<Partial<Order>>> {
     return this.orders.findByRestaurant(restaurantId, query, user);
   }
 }
