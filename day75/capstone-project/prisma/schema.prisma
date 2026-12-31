@@ -23,7 +23,7 @@ model MediaAsset {
   createdAt      DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
 
   restaurant Restaurant? @relation("RestaurantImage")
-  dishes     Dish[]      @relation("DishImage")
+  dish       Dish?       @relation("DishImage")
 
   @@map("media_assets")
   @@schema("addis_eats")
