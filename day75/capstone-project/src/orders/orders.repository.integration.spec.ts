@@ -81,7 +81,7 @@ postgresDescribe("PrismaOrderRepository · real PostgreSQL", () => {
     };
   }
 
-  it("rolls back the order row when an order line cannot connect to a dish", async () => {
+  it("rolls back the order row when an order line violates a PostgreSQL CHECK constraint", async () => {
     const fixture = await fixtures();
     const marker = `day80-rollback-${Date.now()}`;
     const invalidLineOrder = order(marker, fixture, fixture.dishId);
