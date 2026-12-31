@@ -89,7 +89,9 @@ function postgresDetails(error: unknown): { sqlState?: string; constraint?: stri
       (typeof record["column"] === "string" ? record["column"] as string : undefined) ??
       (typeof meta?.["column"] === "string" ? meta["column"] as string : undefined);
     if (sqlState || constraint || column) return { sqlState, constraint, column };
-    return visit(record["cause"]) || visit(meta?.["cause"]);
+    const caused = visit(record["cause"]);
+    if (caused.sqlState || caused.constraint || caused.column) return caused;
+    return visit(meta?.["cause"]);
   };
   return visit(error);
 }
@@ -169,6 +171,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
         return { status: 422, message: field ? `${field} refers to a record that does not exist` : "A related record does not exist" };
       }
       if (e.code === "P2025") return { status: 404, message: "The requested record was not found" };
+      if (e.code === "P2004") {
+        return { status: 422, message: "The submitted data violates a database constraint" };
+      }
       if (e.code === "P2000") {
         const field = databaseField(undefined, undefined, e.meta?.column_name);
         return { status: 422, message: field ? `${field} is too long` : "A value is too long for its database column" };
