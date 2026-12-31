@@ -91,6 +91,26 @@ Additional scripts are available in `scripts/` for authorization, integration, q
 | `src/common/`, `src/config/` | Shared policies, validation, storage, logging, and configuration |
 | `test/`, `src/**/*.spec.ts` | Automated tests |
 
+## PostgreSQL schema exercise — Day 78
+
+The logical model is in the [Day 77 schema design](../../day77/schema-design.md). The SQL exercise is kept separately while the NestJS API still uses its in-memory repositories:
+
+- [Day 78 SQL folder](../../day78/db/)
+- [Schema](../../day78/db/01_schema.sql)
+- [Repeatable seed](../../day78/db/02_seed.sql)
+- [Constraint probes](../../day78/db/03_break.sql)
+- [Read-only queries](../../day78/db/04_queries.sql)
+- [Violation mapping](../../day78/db/violations.md)
+
+From the repository root, create the UTF-8 database and load the schema, then load the seed:
+
+~~~bash
+createdb -E UTF8 --template=template0 --locale-provider=icu --icu-locale=am-ET addis_eats_dev && psql -d addis_eats_dev -v ON_ERROR_STOP=1 -f day78/db/01_schema.sql
+psql -d addis_eats_dev -v ON_ERROR_STOP=1 -f day78/db/02_seed.sql
+~~~
+
+The SQL exercise is not wired into the running NestJS API yet. That repository-adapter integration is the planned Day 80 work; the API remains in-memory until then.
+
 ## Engineering documentation
 
 - [DESIGN.md](./DESIGN.md) — architecture, endpoint contracts, diagrams, and decisions.
