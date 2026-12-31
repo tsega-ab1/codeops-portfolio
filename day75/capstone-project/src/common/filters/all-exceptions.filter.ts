@@ -5,6 +5,7 @@ import {
   HttpException,
   Logger,
 } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
 import { InvalidCredentialsError, InvalidRefreshTokenError } from "../../auth/auth.errors.js";
 import { EmailAlreadyRegisteredError } from "../../users/user.errors.js";
 import { SupportMessageNotFoundError } from "../../support/support.errors.js";
@@ -61,6 +62,56 @@ const CLIENT_MESSAGES: Readonly<Record<number, string>> = {
   415: "Unsupported content type",
 };
 
+type ErrorRecord = Record<string, unknown>;
+
+function asRecord(value: unknown): ErrorRecord | undefined {
+  return typeof value === "object" && value !== null ? value as ErrorRecord : undefined;
+}
+
+function postgresDetails(error: unknown): { sqlState?: string; constraint?: string; column?: string } {
+  const seen = new Set<unknown>();
+  const visit = (value: unknown): { sqlState?: string; constraint?: string; column?: string } => {
+    if (!value || seen.has(value)) return {};
+    seen.add(value);
+    const record = asRecord(value);
+    if (!record) return {};
+    const code = typeof record["code"] === "string" ? record["code"] as string : undefined;
+    const meta = asRecord(record["meta"]);
+    const sqlState =
+      (code && /^[0-9A-Z]{5}$/.test(code) && !code.startsWith("P") ? code : undefined) ??
+      (typeof meta?.["code"] === "string" ? meta["code"] as string : undefined);
+    const constraint =
+      (typeof record["constraint"] === "string" ? record["constraint"] as string : undefined) ??
+      (typeof record["constraint_name"] === "string" ? record["constraint_name"] as string : undefined) ??
+      (typeof meta?.["constraint"] === "string" ? meta["constraint"] as string : undefined) ??
+      (typeof meta?.["constraint_name"] === "string" ? meta["constraint_name"] as string : undefined);
+    const column =
+      (typeof record["column"] === "string" ? record["column"] as string : undefined) ??
+      (typeof meta?.["column"] === "string" ? meta["column"] as string : undefined);
+    if (sqlState || constraint || column) return { sqlState, constraint, column };
+    return visit(record["cause"]) || visit(meta?.["cause"]);
+  };
+  return visit(error);
+}
+
+function databaseField(constraint?: string, column?: string, target?: unknown): string | undefined {
+  const name = [constraint, column, ...(Array.isArray(target) ? target : [target])]
+    .filter((part): part is string => typeof part === "string")
+    .join(" ");
+  const normalized = name.toLowerCase();
+  if (/email/.test(normalized)) return "email";
+  if (/area/.test(normalized)) return "area";
+  if (/status/.test(normalized)) return "status";
+  if (/payment_method/.test(normalized)) return "paymentMethod";
+  if (/telebirr_phone|phone/.test(normalized)) return "phone";
+  if (/sku/.test(normalized)) return "sku";
+  if (/customer_user_id/.test(normalized)) return "customerId";
+  if (/restaurant_id/.test(normalized)) return "restaurantId";
+  if (/dish_id/.test(normalized)) return "dishId";
+  if (/quantity/.test(normalized)) return "quantity";
+  return undefined;
+}
+
 @Catch() // no argument = everything, including errors nobody wrote a class for
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger(AllExceptionsFilter.name);
@@ -106,10 +157,45 @@ export class AllExceptionsFilter implements ExceptionFilter {
       if (e instanceof type) return { status, message: e.message };
     }
 
-    // 3 - the body parser's own client errors: 413 too large, 400 malformed JSON
+    // 3 - Prisma known errors. Keep these mappings in one global place so every route
+    // preserves the Module 4 five-field envelope.
+    if (e instanceof Prisma.PrismaClientKnownRequestError) {
+      if (e.code === "P2002") {
+        const field = databaseField(undefined, undefined, e.meta?.target);
+        return { status: 409, message: field ? `${field} already exists` : "A record with these values already exists" };
+      }
+      if (e.code === "P2003") {
+        const field = databaseField(undefined, undefined, e.meta?.field_name);
+        return { status: 422, message: field ? `${field} refers to a record that does not exist` : "A related record does not exist" };
+      }
+      if (e.code === "P2025") return { status: 404, message: "The requested record was not found" };
+      if (e.code === "P2000") {
+        const field = databaseField(undefined, undefined, e.meta?.column_name);
+        return { status: 422, message: field ? `${field} is too long` : "A value is too long for its database column" };
+      }
+    }
+
+    // Raw PostgreSQL constraint errors may be wrapped by the Prisma engine. Inspect
+    // structured SQLSTATE/constraint metadata; never parse the human error message.
+    const pg = postgresDetails(e);
+    if (pg.sqlState) {
+      if (pg.sqlState === "23505") {
+        const field = databaseField(pg.constraint, pg.column);
+        return { status: 409, message: field ? `${field} already exists` : "A record with these values already exists" };
+      }
+      if (["23503", "23502", "23514", "22001"].includes(pg.sqlState)) {
+        const field = databaseField(pg.constraint, pg.column);
+        return { status: 422, message: field ? `${field} is invalid` : "The submitted data violates a database rule" };
+      }
+      if (["40001", "40P01"].includes(pg.sqlState)) {
+        return { status: 503, message: "The database transaction could not be completed; retry the request" };
+      }
+    }
+
+    // 4 - the body parser's own client errors: 413 too large, 400 malformed JSON
     if (isClientHttpError(e)) return { status: e.status, message: CLIENT_MESSAGES[e.status] ?? "Bad request" };
 
-    // 4 - anything else is OUR bug, and the client learns nothing about it
+    // 5 - anything else is OUR bug, and the client learns nothing about it
     return { status: 500, message: "Internal server error" };
   }
 
