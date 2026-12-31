@@ -61,6 +61,10 @@ Run the read-only query set:
 psql -d addis_eats_dev -v ON_ERROR_STOP=1 -f day78/db/04_queries.sql
 ~~~
 
+## Lecture review questions
+
+See [review-questions.md](./review-questions.md) for answers to the six questions on the Day 78 review slide.
+
 ## Data model
 
 The nine relations are media_assets, restaurants, users, user_roles, dishes, orders, order_items, support_messages and support_triage_audits. The six core business relations are supplemented by roles, image metadata and AI-triage audit tables. Payment settlement remains outside the current capstone scope.
