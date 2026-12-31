@@ -16,8 +16,8 @@ import { InvalidTransitionError, OrderNotFoundError } from "./order.errors.js";
 import { ORDER_DOMAIN_EVENTS } from "./order.events.js";
 import type { OrderCancelled, OrderStatusChanged } from "./order.events.js";
 import { ORDER_REPOSITORY } from "./order.repository.js";
-import type { OrderListCriteria, OrderRepository } from "./order.repository.js";
-import type { Area, Dish, Order, OrderStatus } from "./order.types.js";
+import type { NewOrder, OrderListCriteria, OrderRepository } from "./order.repository.js";
+import type { Area, Order, OrderStatus } from "./order.types.js";
 import { canTransitionOrder } from "./order.transitions.js";
 
 @Injectable()
@@ -66,7 +66,7 @@ export class OrdersService {
     );
     if (offMenu.length > 0) throw new DishNotOnMenuError(restaurant.id, offMenu);
 
-    const items: Dish[] = dto.lines.flatMap((line) => {
+    const items: NewOrder["dishes"] = dto.lines.flatMap((line) => {
       const dish = menu.find((candidate) => candidate.id === line.dishId);
       if (!dish) return [];
       return Array.from({ length: line.quantity }, () => ({
