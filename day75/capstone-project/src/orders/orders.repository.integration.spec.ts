@@ -26,11 +26,13 @@ postgresDescribe("PrismaOrderRepository · real PostgreSQL", () => {
       throw new Error("Safety stop: DATABASE_TEST_URL database name must include 'test'.");
     }
 
-    prisma = new PrismaService(config(testDatabaseUrl));
-    reader = new PrismaService(config(testDatabaseUrl));
-    await prisma.$connect();
-    await reader.$connect();
-    repository = new PrismaOrderRepository(prisma);
+    const primary = new PrismaService(config(testDatabaseUrl));
+    const replica = new PrismaService(config(testDatabaseUrl));
+    prisma = primary;
+    reader = replica;
+    await primary.$connect();
+    await replica.$connect();
+    repository = new PrismaOrderRepository(primary);
   });
 
   afterAll(async () => {
