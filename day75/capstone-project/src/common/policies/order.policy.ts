@@ -5,6 +5,10 @@ import type { Order } from "../../orders/order.types.js";
 export const ORDER_ACTIONS = ["read", "cancel", "updateStatus"] as const;
 export type OrderAction = (typeof ORDER_ACTIONS)[number];
 
+export type OrderVisibility =
+  | { kind: "all" }
+  | { kind: "user"; userId: number };
+
 // A policy is a function of THREE things: the user, the action, and the resource.
 // It returns a boolean and throws nothing: the CALLER decides the status code, so a guard, a service,
 // a WebSocket gateway and a unit test can all use it. Read it against the rules table:
@@ -14,6 +18,14 @@ export type OrderAction = (typeof ORDER_ACTIONS)[number];
 //   a courier updates the status of THEIR orders      -> "updateStatus"
 @Injectable()
 export class OrderPolicy {
+  // The list equivalent of the same read policy: staff see all rows; other accounts see
+  // only orders they placed or that are assigned to them. The repository turns this into SQL.
+  readScope(user: AuthenticatedUser): OrderVisibility {
+    return user.roles.includes("staff")
+      ? { kind: "all" }
+      : { kind: "user", userId: user.id };
+  }
+
   can(user: AuthenticatedUser, action: OrderAction, order: Order): boolean {
     if (user.roles.includes("staff")) return true;
 
