@@ -13,29 +13,29 @@ BEGIN;
 CREATE INDEX IF NOT EXISTS dishes_restaurant_name_idx
   ON dishes (restaurant_id, name, id);
 
--- Supports a customer's GET /api/v1/orders history ordered newest id first.
+-- Supports a customer's GET /api/v1/orders history using the API's default id ordering.
 -- The leading customer_user_id also supports the orders.customer_user_id foreign key.
 CREATE INDEX IF NOT EXISTS orders_customer_history_idx
-  ON orders (customer_user_id, id DESC);
+  ON orders (customer_user_id, id);
 
--- Supports a courier's assigned-order list; every non-NULL courier assignment is indexed.
--- The leading courier_user_id also supports the orders.courier_user_id foreign key.
+-- Supports a courier's assigned-order list using the API's default id ordering.
+-- Every non-NULL courier assignment is indexed; the leading key also supports its foreign key.
 CREATE INDEX IF NOT EXISTS orders_courier_history_idx
-  ON orders (courier_user_id, id DESC)
+  ON orders (courier_user_id, id)
   WHERE courier_user_id IS NOT NULL;
 
--- Supports GET /api/v1/restaurants/:restaurantId/orders ordered newest id first.
+-- Supports GET /api/v1/restaurants/:restaurantId/orders using the default id ordering.
 -- The leading restaurant_id also supports the orders.restaurant_id foreign key.
 CREATE INDEX IF NOT EXISTS orders_restaurant_history_idx
-  ON orders (restaurant_id, id DESC);
+  ON orders (restaurant_id, id);
 
--- Supports the staff active-order list when it is filtered to one delivery area.
+-- Supports the staff active-order list when filtered to one delivery area and active statuses.
 -- The partial predicate keeps delivered/cancelled rows out of this operational index.
 CREATE INDEX IF NOT EXISTS orders_active_area_feed_idx
-  ON orders (area, id DESC)
+  ON orders (area, id)
   WHERE status IN ('PENDING', 'PREPARING', 'ON_THE_WAY');
 
--- Supports dish-sales joins/aggregations and the reverse lookup for dishes.order_items FK.
+-- Supports dish-sales joins/aggregations and the reverse lookup for the order_items.dish_id FK.
 -- The existing order_items primary key already starts with order_id, so no duplicate order_id index is needed.
 CREATE INDEX IF NOT EXISTS order_items_dish_id_idx
   ON order_items (dish_id);
