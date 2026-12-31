@@ -16,6 +16,10 @@ VALUES (4, 'Dashen Traditional', 'Piassa', true)
 ON CONFLICT (id) DO UPDATE
 SET name = EXCLUDED.name, area = EXCLUDED.area, is_open = EXCLUDED.is_open;
 
+-- Free the source SKU values before assigning the Module 4 fixture SKUs.
+UPDATE dishes SET sku = 'day80-tibs-temp' WHERE id = 4;
+UPDATE dishes SET sku = 'special-firfir' WHERE id = 9;
+
 -- Preserve the Module 4 dish IDs while matching its four menu fixtures.
 UPDATE dishes SET restaurant_id = 1, sku = 'doro-wat', name = 'Doro Wat', price_santim = 32000 WHERE id = 1;
 UPDATE dishes SET restaurant_id = 1, sku = 'kitfo', name = 'Kitfo', price_santim = 35000 WHERE id = 2;
@@ -26,9 +30,9 @@ UPDATE dishes SET restaurant_id = 3, sku = 'gored-gored', name = 'Gored Gored', 
 UPDATE dishes SET restaurant_id = 4, sku = 'kikil', name = 'Kikil', price_santim = 26000 WHERE id = 7;
 UPDATE dishes SET restaurant_id = 4, sku = 'dulet', name = 'Dulet', price_santim = 24000 WHERE id = 8;
 
--- Day 78 order 1006 references dish 9. Keep it distinct from the API's dish 5.
+-- Day 78 order 1006 references dish 9. Keep its menu identity distinct from API dish 5.
 UPDATE dishes
-SET restaurant_id = 3, sku = 'special-firfir', name = 'Special Firfir', price_santim = 19000
+SET restaurant_id = 3, name = 'Special Firfir', price_santim = 19000
 WHERE id = 9;
 
 SELECT setval(
