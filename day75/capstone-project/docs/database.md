@@ -42,7 +42,7 @@ DATABASE_CONNECT_TIMEOUT=5
 
 Use your actual local role and password. Do not commit `.env`. The pool maximum is per Node process, not per whole deployment. For example, four API instances at 10 connections each can hold up to 40 database connections, before workers and other applications are counted.
 
-For a managed PostgreSQL service, use TLS (for example, `sslmode=require`) and keep certificate verification enabled. Do not solve certificate errors by disabling verification.
+For a managed PostgreSQL service, use TLS (for example, `sslmode=require`) and keep certificate verification enabled. Production startup rejects missing or disabled SSL modes; prefer `sslmode=verify-full` with the provider's CA certificate where the provider supports it. Do not solve certificate errors by disabling verification.
 
 ## Existing Day 78 database: baseline, do not recreate
 
@@ -77,6 +77,25 @@ psql -d addis_eats_dev -v ON_ERROR_STOP=1 -f prisma/api-reference-seed.sql
 ~~~
 
 The committed `prisma/migrations/0_init/migration.sql` is the baseline snapshot of the Day 78 schema and Day 79 indexes. For an already-populated database, resolve it as applied; for a fresh database, deploy it. Do not run both workflows against the same database.
+
+Before deploying the baseline into a brand-new empty database, create the target PostgreSQL schema so Prisma can store its migration history there:
+
+```bash
+psql -d addis_eats_dev -v ON_ERROR_STOP=1 -c "CREATE SCHEMA IF NOT EXISTS addis_eats;"
+npm run prisma:migrate:deploy
+```
+
+The migration SQL also contains `CREATE SCHEMA IF NOT EXISTS`; the explicit first step ensures the `addis_eats` schema exists before Prisma initializes its migration history.
+
+## Compare the mapping with live introspection
+
+The committed Prisma schema is hand-mapped from the Day 78 SQL DDL and includes intentional camelCase/BigInt mappings. Once `DATABASE_URL` is configured, preview Prisma's read-only introspection output without overwriting the committed file:
+
+```bash
+npm run prisma:pull -- --print
+```
+
+Compare the printed `@@map`, `@map`, native timestamp types, relations, and unique names with the committed schema. Do not run plain `prisma db pull` over the committed file without first saving it: Prisma documents that `db pull` overwrites the schema file. [Prisma v6 CLI reference](https://www.prisma.io/docs/orm/v6/reference/prisma-cli-reference).
 
 ## Run and verify
 
@@ -115,7 +134,7 @@ Run the real-PostgreSQL repository tests:
 DATABASE_TEST_URL="postgresql://addis:YOUR_PASSWORD@127.0.0.1:5432/addis_eats_test?schema=addis_eats" npm run test:pg
 ~~~
 
-The tests check both that a missing dish FK causes the order and its child insert to roll back, and that a successful order with its line can be read by a separate Prisma client. These tests are opt-in and have not been executed in this environment.
+The rollback test inserts an order with 21 units on one line, deliberately violating the real `order_items_quantity_valid` CHECK after the parent insert has started. It verifies through a second Prisma client that the parent row was rolled back. The second test checks that a valid order and its line can be read through another client. These tests are opt-in and have not been executed in this environment.
 
 ## Database details to preserve
 
