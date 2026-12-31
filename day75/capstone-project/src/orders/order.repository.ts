@@ -5,11 +5,11 @@ import { paginate, sortRows } from "../common/page.js";
 import type { Page } from "../common/page.js";
 import type { OrderVisibility } from "../common/policies/order.policy.js";
 import { SEED_ORDERS } from "./orders.seed.js";
-import type { Area, Order, OrderStatus, PaymentMethod } from "./order.types.js";
+import type { Area, Dish, Order, OrderStatus, PaymentMethod } from "./order.types.js";
 
 // An interface is erased at build time, so the container needs a token.
 export const ORDER_REPOSITORY = "ORDER_REPOSITORY";
-export type NewOrder = Omit<Order, "id">;
+export type NewOrder = Omit<Order, "id" | "dishes"> & { dishes: Array<Dish & { dishId: number }> };
 
 export interface OrderListCriteria {
   visibility: OrderVisibility;
@@ -54,7 +54,6 @@ function toDomain(row: PrismaOrderWithItems): Order {
     restaurantId: toSafeNumber(row.restaurantId, "orders.restaurant_id"),
     paymentMethod: row.paymentMethod as PaymentMethod,
     dishes: row.items.flatMap((item) => Array.from({ length: item.quantity }, () => ({
-      dishId: toSafeNumber(item.dishId, "order_items.dish_id"),
       name: item.dishNameSnapshot,
       priceSantim: toSafeNumber(item.unitSantimSnapshot, "order_items.unit_santim_snapshot"),
     }))),
@@ -219,7 +218,8 @@ export class InMemoryOrderRepository implements OrderRepository {
 
   async create(order: NewOrder): Promise<Order> {
     const id = Math.max(0, ...this.orders.keys()) + 1;
-    const saved: Order = { ...order, id };
+    const { dishes, ...fields } = order;
+    const saved: Order = { ...fields, id, dishes: dishes.map(({ name, priceSantim }) => ({ name, priceSantim })) };
     this.orders.set(id, saved);
     return saved;
   }
