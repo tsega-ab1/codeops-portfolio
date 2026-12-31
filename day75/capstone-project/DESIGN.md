@@ -9,6 +9,14 @@
 
 > This document carries the Day 71 design and Day 72–74 implementation forward through the Day 74 assessment handover. It distinguishes verified behavior from accepted gaps; it does not claim that in-memory stores, process-local throttling or the in-process event bus provide multi-instance durability.
 
+## Day 80 persistence update — 2026-12-31
+
+The Day 74 baseline was extended with Prisma 6.19.3 and the existing Day 78 PostgreSQL schema. The users and orders repositories now use PostgreSQL; order lines are created atomically with their order, and order-list filters/sort/pagination execute inside the repository query. The Nest health route now runs a database readiness query. REST and WebSocket order lookups await the asynchronous repository.
+
+The public route paths, request bodies, response DTOs and Swagger operation contracts are preserved. Controller methods expose Promise return types for asynchronous service calls. The Postman collection itself is unchanged.
+
+This is **partial persistence**, not the completed Day 80 homework mini-project: restaurant/dish catalogs, support/triage and image metadata still use in-memory repositories. No build, Postman run or PostgreSQL integration test has yet been executed against a local database for this commit. See [docs/database.md](./docs/database.md) and [GAPS.md](./GAPS.md) before treating the work as verified.
+
 ## Day 72 implementation record
 
 - Added `PATCH /api/v1/dishes/{id}` with an optional-field DTO, immutable `restaurantId`, `DishPolicy`, `DishManageGuard` and `@CurrentDish()`.
@@ -35,7 +43,7 @@ Addis Eats is a versioned REST API for restaurant discovery, menus, customer ord
 - A web, mobile or desktop frontend.
 - Payment-provider settlement or a production financial ledger.
 - Production deployment topology, infrastructure provisioning and operational SLAs.
-- Persistent database implementation at this stage. The current repositories are in-memory; database adapters and migrations belong to the later persistence module.
+- The full all-endpoint persistent database mini-project and one real-PostgreSQL integration test per endpoint. Day 80 delivers users/orders persistence; the remaining in-memory repositories are listed in GAPS.md.
 
 ### Design goals
 
@@ -82,7 +90,7 @@ erDiagram
 - An order contains one or more lines. Each line identifies a dish and captures the name and unit price used at purchase time.
 - A user may have multiple roles. A restaurant-role user carries the associated `restaurantId`.
 - Support messages are visible to their owner and staff; the AI audit block is staff-only.
-- The current in-memory implementation is the source of runtime behavior. The ER model is the target logical shape for later persistent adapters.
+- At the Day 74 design baseline, in-memory repositories were the runtime source. Day 80 adds Prisma mappings for the Day 78 schema and persistent user/order adapters; catalog and support repositories are still in-memory.
 
 ### 2.3 Domain invariants
 
