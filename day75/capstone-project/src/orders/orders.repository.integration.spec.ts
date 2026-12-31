@@ -84,14 +84,20 @@ postgresDescribe("PrismaOrderRepository · real PostgreSQL", () => {
   it("rolls back the order row when an order line cannot connect to a dish", async () => {
     const fixture = await fixtures();
     const marker = `day80-rollback-${Date.now()}`;
-    const missingDishId = Number.MAX_SAFE_INTEGER;
+    const invalidLineOrder = order(marker, fixture, fixture.dishId);
+    const validLine = invalidLineOrder.dishes[0];
+    if (!validLine) throw new Error("The test fixture did not produce an order line.");
+    // Twenty-one units violate the real order_items_quantity_valid CHECK after the
+    // parent order insert has begun. The interactive transaction must roll it all back.
+    invalidLineOrder.dishes = Array.from({ length: 21 }, () => ({ ...validLine }));
+    invalidLineOrder.totalSantim = fixture.price * 21;
     const db = prisma;
     const readDb = reader;
     const repo = repository;
     if (!db || !readDb || !repo) throw new Error('PostgreSQL test clients were not initialized.');
     const before = await db.order.count({ where: { customerNameSnapshot: marker } });
 
-    await expect(repo.create(order(marker, fixture, missingDishId))).rejects.toBeDefined();
+    await expect(repo.create(invalidLineOrder)).rejects.toBeDefined();
 
     // Query through a second pooled client: no parent row may have survived the failed nested write.
     const after = await readDb.order.count({ where: { customerNameSnapshot: marker } });
