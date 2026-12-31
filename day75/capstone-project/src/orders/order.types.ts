@@ -17,7 +17,6 @@ export const PAYMENT_METHODS = ["CASH", "TELEBIRR"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 export type Dish = {
-  dishId?: number;
   name: string;
   priceSantim: number;
 };
