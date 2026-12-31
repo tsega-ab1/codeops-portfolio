@@ -38,7 +38,7 @@ model Restaurant {
   createdAt    DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
   updatedAt    DateTime @default(now()) @db.Timestamptz(6) @map("updated_at")
 
-  imageAsset MediaAsset? @relation("RestaurantImage", fields: [imageAssetId], references: [id], onDelete: SetNull, map: "restaurants_image_asset_fk")
+  imageAsset MediaAsset? @relation("RestaurantImage", fields: [imageAssetId], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "restaurants_image_asset_fk")
   users      User[]      @relation("RestaurantUsers")
   dishes     Dish[]
   orders     Order[]
@@ -56,7 +56,7 @@ model User {
   createdAt    DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
   updatedAt    DateTime @default(now()) @db.Timestamptz(6) @map("updated_at")
 
-  restaurant      Restaurant?       @relation("RestaurantUsers", fields: [restaurantId], references: [id], onDelete: Restrict, map: "users_restaurant_fk")
+  restaurant      Restaurant?       @relation("RestaurantUsers", fields: [restaurantId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "users_restaurant_fk")
   roles           UserRole[]
   customerOrders  Order[]           @relation("OrderCustomer")
   courierOrders   Order[]           @relation("OrderCourier")
@@ -70,7 +70,7 @@ model UserRole {
   userId BigInt @map("user_id")
   role   String
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade, map: "user_roles_user_fk")
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "user_roles_user_fk")
 
   @@id([userId, role])
   @@map("user_roles")
@@ -87,8 +87,8 @@ model Dish {
   createdAt    DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
   updatedAt    DateTime @default(now()) @db.Timestamptz(6) @map("updated_at")
 
-  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Restrict, map: "dishes_restaurant_fk")
-  imageAsset MediaAsset? @relation("DishImage", fields: [imageAssetId], references: [id], onDelete: SetNull, map: "dishes_image_asset_fk")
+  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "dishes_restaurant_fk")
+  imageAsset MediaAsset? @relation("DishImage", fields: [imageAssetId], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "dishes_image_asset_fk")
   orderItems OrderItem[]
 
   @@index([restaurantId, name, id], map: "dishes_restaurant_name_idx")
@@ -113,9 +113,9 @@ model Order {
   createdAt            DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
   updatedAt            DateTime @default(now()) @db.Timestamptz(6) @map("updated_at")
 
-  customer   User        @relation("OrderCustomer", fields: [customerUserId], references: [id], onDelete: Restrict, map: "orders_customer_fk")
-  courier    User?       @relation("OrderCourier", fields: [courierUserId], references: [id], onDelete: Restrict, map: "orders_courier_fk")
-  restaurant Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Restrict, map: "orders_restaurant_fk")
+  customer   User        @relation("OrderCustomer", fields: [customerUserId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "orders_customer_fk")
+  courier    User?       @relation("OrderCourier", fields: [courierUserId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "orders_courier_fk")
+  restaurant Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "orders_restaurant_fk")
   items      OrderItem[]
 
   @@index([customerUserId, id], map: "orders_customer_history_idx")
@@ -134,8 +134,8 @@ model OrderItem {
   // It is nullable in Prisma so it is omitted from create inputs.
   lineTotalSantim    BigInt? @map("line_total_santim")
 
-  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade, map: "order_items_order_fk")
-  dish  Dish  @relation(fields: [dishId], references: [id], onDelete: Restrict, map: "order_items_dish_fk")
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "order_items_order_fk")
+  dish  Dish  @relation(fields: [dishId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "order_items_dish_fk")
 
   @@id([orderId, dishId])
   @@index([dishId], map: "order_items_dish_id_idx")
@@ -152,7 +152,7 @@ model SupportMessage {
   category       String?
   urgency        String?
 
-  customer User                 @relation(fields: [customerUserId], references: [id], onDelete: Restrict, map: "support_messages_customer_fk")
+  customer User                 @relation(fields: [customerUserId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "support_messages_customer_fk")
   audit    SupportTriageAudit?
 
   @@index([customerUserId, id(sort: Desc)], map: "support_messages_customer_history_idx")
@@ -173,7 +173,7 @@ model SupportTriageAudit {
   cached           Boolean @default(false)
   durationMs       Int     @default(0) @map("duration_ms")
 
-  supportMessage SupportMessage @relation(fields: [supportMessageId], references: [id], onDelete: Cascade, map: "support_triage_audits_message_fk")
+  supportMessage SupportMessage @relation(fields: [supportMessageId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "support_triage_audits_message_fk")
 
   @@map("support_triage_audits")
   @@schema("addis_eats")
