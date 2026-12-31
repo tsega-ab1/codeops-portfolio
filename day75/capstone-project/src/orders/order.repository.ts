@@ -36,6 +36,11 @@ function toSafeNumber(value: bigint, field: string): number {
   return number;
 }
 
+function toBigInt(value: number, field: string): bigint {
+  if (!Number.isSafeInteger(value)) throw new Error(`${field} is outside JavaScript's safe integer range`);
+  return BigInt(value);
+}
+
 function normalizeTeleBirrPhone(phone: string | undefined): string | null {
   if (!phone) return null;
   return phone.startsWith("09") ? `+251${phone.slice(1)}` : phone;
@@ -87,12 +92,12 @@ function toWhere(criteria: OrderListCriteria): Prisma.OrderWhereInput {
     ...(criteria.visibility.kind === "user"
       ? {
           OR: [
-            { customerUserId: BigInt(criteria.visibility.userId) },
+            { customerUserId: toBigInt(criteria.visibility.userId, "orders visibility user id") },
             { courierUserId: BigInt(criteria.visibility.userId) },
           ],
         }
       : {}),
-    ...(criteria.restaurantId !== undefined ? { restaurantId: BigInt(criteria.restaurantId) } : {}),
+    ...(criteria.restaurantId !== undefined ? { restaurantId: toBigInt(criteria.restaurantId, "orders restaurant id") } : {}),
     ...(criteria.status?.length ? { status: { in: criteria.status } } : {}),
     ...(criteria.area?.length ? { area: { in: criteria.area } } : {}),
   };
@@ -105,7 +110,7 @@ export class PrismaOrderRepository implements OrderRepository {
   async byId(id: number): Promise<Order | undefined> {
     if (!Number.isSafeInteger(id) || id < 1) return undefined;
     const row = await this.prisma.order.findUnique({
-      where: { id: BigInt(id) },
+      where: { id: toBigInt(id, "orders.id") },
       include: { items: true },
     });
     return row ? toDomain(row) : undefined;
@@ -135,7 +140,7 @@ export class PrismaOrderRepository implements OrderRepository {
     if (!order.customerId) throw new Error("An order must have an authenticated customer user id.");
     const grouped = new Map<number, { quantity: number; name: string; priceSantim: number }>();
     for (const item of order.dishes) {
-      if (!item.dishId) throw new Error("Every persisted order line must include its dish id.");
+      if (!Number.isSafeInteger(item.dishId) || item.dishId < 1) throw new Error("Every persisted order line must include a safe positive dish id.");
       const current = grouped.get(item.dishId);
       if (current) current.quantity += 1;
       else grouped.set(item.dishId, { quantity: 1, name: item.name, priceSantim: item.priceSantim });
@@ -145,21 +150,21 @@ export class PrismaOrderRepository implements OrderRepository {
     // every write in this callback; a failed FK/check/line insert rolls the parent back too.
     const saved = await this.prisma.$transaction(async (tx) => tx.order.create({
       data: {
-        customerUserId: BigInt(order.customerId!),
-        restaurantId: BigInt(order.restaurantId),
+        customerUserId: toBigInt(order.customerId!, "orders.customer_user_id"),
+        restaurantId: toBigInt(order.restaurantId, "orders.restaurant_id"),
         customerNameSnapshot: order.customer,
         area: order.area,
         status: order.status,
         paymentMethod: order.paymentMethod,
         telebirrPhone: normalizeTeleBirrPhone(order.telebirrPhone),
         deliveryFeeSantim: 0n,
-        totalSantim: BigInt(order.totalSantim),
+        totalSantim: toBigInt(order.totalSantim, "orders.total_santim"),
         items: {
           create: [...grouped.entries()].map(([dishId, item]) => ({
-            dish: { connect: { id: BigInt(dishId) } },
+            dish: { connect: { id: toBigInt(dishId, "order_items.dish_id") } },
             quantity: item.quantity,
             dishNameSnapshot: item.name,
-            unitSantimSnapshot: BigInt(item.priceSantim),
+            unitSantimSnapshot: toBigInt(item.priceSantim, "order_items.unit_santim_snapshot"),
           })),
         },
       },
@@ -170,10 +175,10 @@ export class PrismaOrderRepository implements OrderRepository {
 
   async save(order: Order): Promise<Order> {
     const row = await this.prisma.order.update({
-      where: { id: BigInt(order.id) },
+      where: { id: toBigInt(order.id, "orders.id") },
       data: {
         status: order.status,
-        courierUserId: order.courierId === undefined ? null : BigInt(order.courierId),
+        courierUserId: order.courierId === undefined ? null : toBigInt(order.courierId, "orders.courier_user_id"),
       },
       include: { items: true },
     });
