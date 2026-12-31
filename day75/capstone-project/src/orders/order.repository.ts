@@ -68,7 +68,7 @@ function toDomain(row: PrismaOrderWithItems): Order {
 }
 
 function toOrderBy(raw: string): Prisma.OrderOrderByWithRelationInput[] {
-  const clauses = raw.split(",").map((part) => {
+  const clauses = raw.split(",").map<Prisma.OrderOrderByWithRelationInput>((part) => {
     const descending = part.startsWith("-");
     const field = descending ? part.slice(1) : part;
     const direction: Prisma.SortOrder = descending ? "desc" : "asc";
