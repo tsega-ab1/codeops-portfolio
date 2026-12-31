@@ -56,7 +56,7 @@ In the 1NF relation, `item_name` and the current menu price depend on `sku` alon
 
 Split the facts into:
 
-- `orders_2nf(order_id PK, customer_name, customer_phone, restaurant_name, restaurant_phone, placed_at, status, total_santim)`
+- `orders_2nf(order_id PK, customer_name, customer_phone, restaurant_name, restaurant_phone, placed_at, status, delivery_fee_santim, total_santim)`
 - `menu_items(sku PK, item_name, current_unit_santim)`
 - `order_items(order_id FK, sku FK, quantity, paid_unit_santim, PK(order_id, sku))`
 
@@ -74,7 +74,7 @@ The normalized conceptual relation set is:
 2. `user_roles(user_id PK/FK, role PK)` — one row per role held by a user.
 3. `restaurants(id PK, name, area, is_open, ...)`
 4. `dishes(id PK, restaurant_id FK, sku UNIQUE, name, current_price_santim, ...)`
-5. `orders(id PK, customer_user_id FK, restaurant_id FK, courier_user_id FK NULL, placed_at, status, area, total_santim, ...)`
+5. `orders(id PK, customer_user_id FK, restaurant_id FK, courier_user_id FK NULL, placed_at, status, area, delivery_fee_santim, total_santim, ...)`
 6. `order_items(order_id PK/FK, dish_id PK/FK, quantity, dish_name_snapshot, unit_santim_snapshot)`
 
 The complete relation catalogue, nullability, domains, delete rules, support tables and the planned payment extension are in [schema-design.md](./schema-design.md).
@@ -99,7 +99,7 @@ Normalization is the starting point, not a command to erase historical facts.
 | `order_items.unit_santim_snapshot` | The price paid at purchase time is not the current menu price. | Copy the current price into the order line during the same order-creation transaction. Never rewrite old lines when a dish price changes. |
 | `order_items.dish_name_snapshot` | The purchased label must remain meaningful if the menu item is renamed. | Copy the displayed dish name when the order is priced. |
 | `orders.customer_name_snapshot` | The name entered for that order is a historical display fact; the current User record has no profile name. | Set it from the validated request at order creation; do not use it as the user’s identity key. |
-| `orders.total_santim` | The API reads the order total directly, and the total represents the price agreed at order time. | Calculate from order-line snapshots plus the delivery fee inside the transaction; never accept it from the client. Add reconciliation checks. |
+| `orders.delivery_fee_santim` and `orders.total_santim` | The delivery fee and total represent the price agreed at order time, even if the fee schedule changes later. | Snapshot the fee and calculate total from order-line snapshots plus that fee inside the transaction; never accept the total from the client. Note: the current Day 75 service total excludes a separate delivery fee, so adding this snapshot is an explicit migration change. |
 | `orders.area` | The delivery area can vary by order and is a snapshot of where that order is delivered. | Capture the canonical area from the validated request. |
 
 These are explicit snapshots/aggregates, not accidental copies of mutable restaurant or menu facts.

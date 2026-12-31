@@ -46,6 +46,7 @@ erDiagram
         varchar status
         varchar payment_method
         varchar telebirr_phone
+        bigint delivery_fee_santim
         bigint total_santim
         timestamptz placed_at
     }

@@ -1,6 +1,6 @@
 # Day 77 — Courier Payout Normalization Exercise
 
-<badge>Pending source data</badge>
+**Status: pending source data.**
 
 The lecture specifies a 40-row file named `courier_payouts.csv`. The exercise requires the actual rows to identify one concrete insert, update and delete anomaly, then derive 1NF, 2NF and 3NF relations, keys, a crow’s-foot diagram and reasoned delete rules.
 

@@ -83,6 +83,7 @@ The current `Restaurant` type has `id`, `name`, `area`, `isOpen` and optional st
 | status | VARCHAR(20) | No | CHECK IN PENDING, PREPARING, ON_THE_WAY, DELIVERED, CANCELLED |
 | payment_method | VARCHAR(12) | No | CHECK IN CASH, TELEBIRR |
 | telebirr_phone | VARCHAR(13) | Yes | Canonical +251 number; required by domain rule for TELEBIRR |
+| delivery_fee_santim | BIGINT | No | CHECK >= 0; delivery fee agreed at order time |
 | total_santim | BIGINT | No | CHECK >= 0; server-calculated order total |
 | placed_at | TIMESTAMPTZ | No | Default current UTC instant |
 
@@ -90,7 +91,8 @@ The current `Restaurant` type has `id`, `name`, `area`, `isOpen` and optional st
 - The customer identity is always taken from the authenticated user, never from the request body.
 - A courier assignment is optional; if present, the referenced user must hold the courier role. This cross-table role rule is enforced by the application/service or a carefully designed database trigger.
 - `customer_name_snapshot` is not the account key. The current User record has no profile-name attribute, and an order should retain the name supplied at order time.
-- The Day 75 `Order` type does not yet contain `placedAt`; the persistent model adds it.
+- The Day 75 `Order` type does not yet contain `placedAt` or `deliveryFeeSantim`; the persistent model adds both. Day 76's example stores the delivery fee separately and includes it in the order total.
+- **Runtime compatibility:** the current in-memory `OrdersService` total is the sum of dish prices only; it does not currently persist a separate delivery-fee snapshot. The PostgreSQL migration must deliberately add `delivery_fee_santim` and calculate `total_santim = SUM(quantity × unit_santim_snapshot) + delivery_fee_santim`. Do not describe this target behavior as already implemented in Day 75.
 - The current API stores the user-supplied TeleBirr number in the order. Day 76 establishes the desired canonical +251 form, so the persistence boundary must normalize accepted `09...` values before storage.
 
 ### ORDER_ITEMS
@@ -217,7 +219,7 @@ Order creation is one database transaction:
 
 1. Resolve the restaurant and verify it is open.
 2. Resolve all selected dishes and verify they belong to that restaurant.
-3. Calculate the total using current menu prices, then snapshot each line’s dish name and unit price.
+3. Calculate the delivery fee for the order area and snapshot it; calculate the total from line quantities and current menu prices plus that fee. Snapshot each line’s dish name and unit price.
 4. Insert the order row.
 5. Insert all order-item rows.
 6. Commit once all database writes and constraints succeed.
@@ -248,7 +250,7 @@ The actual CAP behavior depends on deployment topology and consistency settings.
 
 The relational design is not yet implemented. Before the repositories are replaced:
 
-- Add `placedAt` to the order domain model and generate it on the server.
+- Add `placedAt` and `deliveryFeeSantim` to the order domain model and generate/calculate them on the server. The current in-memory service total excludes delivery fees; explicitly reconcile this behavior when moving to persistence.
 - Add a stable SKU to persisted dishes if the Day 76 export key will be used; preserve current numeric dish IDs in the v1 API.
 - Normalize accepted phone input to the Day 76 canonical +251 representation at the boundary.
 - Convert expanded repeated dishes in the current in-memory `Order.dishes` representation into one `ORDER_ITEMS` row per distinct dish with a quantity.
