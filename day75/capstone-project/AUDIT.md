@@ -4,6 +4,10 @@
 **Baseline reference:** Day 69 main branch commit `38d474f`.  
 **Owner:** Addis Eats API.
 
+## Day 80 persistence update
+
+The audit findings below describe the Day 70 baseline. As of Day 80, user and order persistence now uses Prisma/PostgreSQL. Development accounts are seeded idempotently; restaurant/dish and support/triage state remains in-memory. The current PostgreSQL setup and verification boundary is documented in [docs/database.md](./docs/database.md).
+
 ## Run the repeatable audit
 
 The audit script scans the checked-out source rather than relying on remembered counts:
@@ -26,7 +30,7 @@ The scanner covers the twelve checks requested in Day 70: direct environment rea
 | Request ID | The middleware is registered once in `main.ts` before parsers. | Avoid registering the same middleware again through `NestModule.configure`. |
 | Architecture | Feature dependencies point inward to the services they consume. The order event bus prevents OrdersService from importing a gateway. | No `forwardRef` workaround or new umbrella module is needed. |
 | API standard | The written order-access rules disagreed with `OrdersController` and `OrderPolicy`. | The standard now documents authenticated order routes, courier status updates, and customer cancellation of their own PENDING order. |
-| Seeding | Development records are created by each in-memory service during Nest startup. There is no separate persistent seed command. | Do not add a misleading `npm run seed` that seeds a process which immediately exits. Module 5 needs a database-aware idempotent seed. |
+| Seeding | Historical Day 70 baseline used process-local fixtures. Day 80 now inserts missing development user accounts into PostgreSQL and preserves existing users on restart; restaurant/dish fixtures remain in-memory. | Keep the user seed idempotent. Add database-aware catalog/support seeds as their repositories move to PostgreSQL. |
 | Day 69 collection | The checked-in Postman export had character-split JavaScript test scripts. Password interpolation also needed JSON escaping. | Reassemble scripts, syntax-check them in `test:api:check`, and pass a JSON-encoded password in a temporary environment file. |
 
 ## Twelve checks and expected interpretation
@@ -62,5 +66,5 @@ Record the count and inspect every mapped route for its public/authenticated sta
 ## What this audit does not claim
 
 - It does not claim that the Day 69 live Newman run is green. The most recent local run returned 400 from the three setup logins, and dependent authenticated requests consequently failed. The collection and runner changes here address script encoding and JSON-safe password injection; a fresh local run is still required.
-- It does not claim that repositories persist across restarts. They are in-memory by design at this point in the course.
+- This Day 70 audit does not verify the Day 80 database migration. Users and orders now persist through Prisma; restaurant/dish, support/triage and image-metadata repositories remain in-memory. Build, Postman and PostgreSQL integration verification for Day 80 are still pending.
 - A grep hit is a review candidate, not automatically a defect. Read the line and record the reason before changing it.
