@@ -68,7 +68,14 @@ That command runs `prisma migrate resolve --applied 0_init`. It records that the
 
 ## Fresh database from the committed migration
 
-For a new empty database, set `DATABASE_URL` to that database first, then run:
+For a new empty local database, create it and point `DATABASE_URL` in `.env` at it with `?schema=addis_eats`:
+
+~~~bash
+createdb -E UTF8 addis_eats_dev
+psql -d addis_eats_dev -v ON_ERROR_STOP=1 -c "CREATE SCHEMA IF NOT EXISTS addis_eats;"
+~~~
+
+Create the schema before running Prisma Migrate so the configured schema exists when Prisma initializes its migration history. Then, from `day75/capstone-project`, deploy the committed baseline and load the teaching plus API-compatible fixtures:
 
 ~~~bash
 npm run prisma:migrate:deploy
@@ -76,16 +83,7 @@ psql -d addis_eats_dev -v ON_ERROR_STOP=1 -f ../../day78/db/02_seed.sql
 psql -d addis_eats_dev -v ON_ERROR_STOP=1 -f prisma/api-reference-seed.sql
 ~~~
 
-The committed `prisma/migrations/0_init/migration.sql` is the baseline snapshot of the Day 78 schema and Day 79 indexes. For an already-populated database, resolve it as applied; for a fresh database, deploy it. Do not run both workflows against the same database.
-
-Before deploying the baseline into a brand-new empty database, create the target PostgreSQL schema so Prisma can store its migration history there:
-
-```bash
-psql -d addis_eats_dev -v ON_ERROR_STOP=1 -c "CREATE SCHEMA IF NOT EXISTS addis_eats;"
-npm run prisma:migrate:deploy
-```
-
-The migration SQL also contains `CREATE SCHEMA IF NOT EXISTS`; the explicit first step ensures the `addis_eats` schema exists before Prisma initializes its migration history.
+The committed `prisma/migrations/0_init/migration.sql` is the baseline snapshot of the Day 78 schema and Day 79 indexes. For an already-populated Day 78 database, resolve it as applied; for a fresh database, deploy it. Do not run both workflows against the same database.
 
 ## Compare the mapping with live introspection
 
@@ -123,6 +121,7 @@ createdb -E UTF8 addis_eats_test
 From `day75/capstone-project`, use the test database URL for the migration and seed:
 
 ~~~bash
+psql -d addis_eats_test -v ON_ERROR_STOP=1 -c "CREATE SCHEMA IF NOT EXISTS addis_eats;"
 DATABASE_URL="postgresql://addis:YOUR_PASSWORD@127.0.0.1:5432/addis_eats_test?schema=addis_eats" npm run prisma:migrate:deploy
 psql -d addis_eats_test -v ON_ERROR_STOP=1 -f ../../day78/db/02_seed.sql
 psql -d addis_eats_test -v ON_ERROR_STOP=1 -f prisma/api-reference-seed.sql
