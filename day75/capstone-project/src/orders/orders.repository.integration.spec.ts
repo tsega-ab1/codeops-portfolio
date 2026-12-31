@@ -97,7 +97,7 @@ postgresDescribe("PrismaOrderRepository · real PostgreSQL", () => {
     if (!db || !readDb || !repo) throw new Error('PostgreSQL test clients were not initialized.');
     const before = await db.order.count({ where: { customerNameSnapshot: marker } });
 
-    await expect(repo.create(invalidLineOrder)).rejects.toBeDefined();
+    await expect(repo.create(invalidLineOrder)).rejects.toMatchObject({ code: "P2004" });
 
     // Query through a second pooled client: no parent row may have survived the failed nested write.
     const after = await readDb.order.count({ where: { customerNameSnapshot: marker } });
